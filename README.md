@@ -141,6 +141,10 @@ INSERT INTO langues (code, libelle) VALUES ('es', 'Español');
 
 Une clé absente d'une langue s'affiche en français (`fallbackLocale`).
 
+## Catalogue des particuliers
+
+`/espace/catalogue` (`espace/catalogue.php`, `espace/js/catalogue.js`, `assets/css/catalogue.css`) présente les formations, ateliers et événements comme un agenda : « À la une » (les prochaines formations où il reste de la place), onglets À venir / Mes inscriptions / Passées (avec l'attestation à télécharger), recherche et filtres (type, gratuit, places disponibles, cette semaine, lieu), sessions groupées par mois avec une couleur par type (formation verte, atelier brun, événement bleu) et une jauge de places, et une fiche détaillée (durée, lieu, matériel à apporter, animateur, bouton d'inscription) à droite sur grand écran, en plein écran sinon. `/espace/catalogue?offre=formation-12` ouvre directement une fiche. Données : `GET /api/catalogue` (sessions à venir) et `GET /api/catalogue?vue=passees` (`api/internal/api/catalogue.go`).
+
 ## Achats et paiement
 
 Quatre achats passent par le même parcours : payer une **formation** (Catalogue → « Payer et s'inscrire »), acheter un **objet en vente** (Annonces → « Acheter »), et pour les professionnels l'**abonnement Premium** (Mon compte → « Passer Premium ») et une **campagne publicitaire** (Contrats & Facturation → « Nouvelle campagne », 100 à 500 €/mois, l'élément apparaît « À la une »). Chaque achat produit une facture PDF ; l'abonnement et la campagne produisent aussi un contrat PDF. Le parcours est dans `api/internal/api/commandes.go` :

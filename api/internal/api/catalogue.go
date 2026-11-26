@@ -6,8 +6,18 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 )
+
+// Catalogue des formations, ateliers et événements (page Catalogue des particuliers).
+//
+// GET /api/catalogue                 sessions publiées à venir, de la plus proche à la plus lointaine ;
+// GET /api/catalogue?vue=passees     sessions passées auxquelles la personne connectée était inscrite
+//                                    (de la plus récente à la plus ancienne), avec leur attestation ;
+// ?type=formation|atelier|evenement  limite à un type.
+// Chaque session indique aussi son animateur, le matériel à apporter (formations), et si la personne
+// connectée y est inscrite. Sans connexion, la liste à venir reste lisible (inscrit vaut false).
 
 type OffreCatalogue struct {
 	Type        string     `json:"type"`
@@ -20,25 +30,51 @@ type OffreCatalogue struct {
 	Tarif       *float64   `json:"tarif"`
 	NbPlaces    *int       `json:"nb_places"`
 
-	PlacesRestantes *int `json:"places_restantes"`
+	PlacesRestantes *int    `json:"places_restantes"`
+	Materiel        *string `json:"materiel"`
+	Animateur       string  `json:"animateur"`
+	Inscrit         bool    `json:"inscrit"`
+	InscriptionID   *int    `json:"inscription_id"`
+	AttestationID   *int    `json:"attestation_id"`
 }
 
+const requeteCatalogue = `
+	WITH offres AS (
+		SELECT 'formation' AS type, id, titre, description, date_debut, date_fin, lieu, statut, createur_id,
+		       tarif::float8 AS tarif, nb_places, materiel_necessaire AS materiel
+			FROM formations
+		UNION ALL
+		SELECT 'atelier', id, titre, description, date_debut, date_fin, lieu, statut, createur_id, NULL, NULL, NULL
+			FROM ateliers
+		UNION ALL
+		SELECT 'evenement', id, titre, description, date_debut, date_fin, lieu, statut, createur_id, NULL, NULL, NULL
+			FROM evenements
+	)
+	SELECT o.type, o.id, o.titre, o.description, o.date_debut, o.date_fin, o.lieu, o.tarif, o.nb_places,
+	       o.nb_places - (SELECT COUNT(*) FROM inscriptions ic WHERE ic.type_offre = o.type AND ic.offre_id = o.id),
+	       o.materiel, u.prenom || ' ' || LEFT(u.nom, 1) || '.', i.id,
+	       (SELECT d.id FROM documents d
+	         WHERE d.type_document = 'attestation_inscription' AND d.inscription_id = i.id LIMIT 1)
+	FROM offres o
+	JOIN utilisateurs u ON u.id = o.createur_id
+	LEFT JOIN inscriptions i ON i.type_offre = o.type AND i.offre_id = o.id AND i.utilisateur_id = $1
+	WHERE ($2 = '' OR o.type = $2)
+	  AND (($3 = 'passees' AND i.id IS NOT NULL AND o.date_debut <= now())
+	    OR ($3 <> 'passees' AND o.statut = 'publie' AND o.date_debut > now()))
+	ORDER BY CASE WHEN $3 = 'passees' THEN NULL ELSE o.date_debut END ASC,
+	         CASE WHEN $3 = 'passees' THEN o.date_debut END DESC,
+	         o.type, o.id`
+
 func (s *Serveur) gererCatalogue(w http.ResponseWriter, r *http.Request) {
+	utilisateurID, _ := s.roleConnecte(r)
 	typeFiltre := r.URL.Query().Get("type")
+	vue := r.URL.Query().Get("vue")
+	if vue == "passees" && utilisateurID == 0 {
+		envoyerErreur(w, http.StatusUnauthorized, "non authentifié")
+		return
+	}
 
-	requete := `
-		SELECT 'formation' AS type, f.id, f.titre, f.description, f.date_debut, f.date_fin, f.lieu, f.tarif, f.nb_places,
-				f.nb_places - (SELECT COUNT(*) FROM inscriptions i WHERE i.type_offre = 'formation' AND i.offre_id = f.id)
-			FROM formations f WHERE f.statut = 'publie'
-		UNION ALL
-		SELECT 'atelier' AS type, id, titre, description, date_debut, date_fin, lieu, NULL, NULL, NULL
-			FROM ateliers WHERE statut = 'publie'
-		UNION ALL
-		SELECT 'evenement' AS type, id, titre, description, date_debut, date_fin, lieu, NULL, NULL, NULL
-			FROM evenements WHERE statut = 'publie'
-		ORDER BY date_debut ASC`
-
-	lignes, err := s.db.Query(requete)
+	lignes, err := s.db.Query(requeteCatalogue, utilisateurID, typeFiltre, vue)
 	if err != nil {
 		envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
 		return
@@ -48,42 +84,58 @@ func (s *Serveur) gererCatalogue(w http.ResponseWriter, r *http.Request) {
 	offres := make([]OffreCatalogue, 0)
 	for lignes.Next() {
 		var o OffreCatalogue
-		var description, lieu sql.NullString
+		var description, lieu, materiel sql.NullString
 		var dateFin sql.NullTime
 		var tarif sql.NullFloat64
-		var nbPlaces, placesRestantes sql.NullInt64
+		var nbPlaces, placesRestantes, inscriptionID, attestationID sql.NullInt64
 
-		if err := lignes.Scan(&o.Type, &o.ID, &o.Titre, &description, &o.DateDebut, &dateFin, &lieu, &tarif, &nbPlaces, &placesRestantes); err != nil {
+		if err := lignes.Scan(&o.Type, &o.ID, &o.Titre, &description, &o.DateDebut, &dateFin, &lieu, &tarif,
+			&nbPlaces, &placesRestantes, &materiel, &o.Animateur, &inscriptionID, &attestationID); err != nil {
 			envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
 			return
 		}
-		if description.Valid {
-			o.Description = &description.String
-		}
+		o.Description = texteOuNil(description)
+		o.Lieu = texteOuNil(lieu)
+		o.Materiel = texteOuNil(materiel)
 		if dateFin.Valid {
 			o.DateFin = &dateFin.Time
-		}
-		if lieu.Valid {
-			o.Lieu = &lieu.String
 		}
 		if tarif.Valid {
 			o.Tarif = &tarif.Float64
 		}
-		if nbPlaces.Valid {
-			v := int(nbPlaces.Int64)
-			o.NbPlaces = &v
+		o.NbPlaces = entierOuNil(nbPlaces)
+		o.PlacesRestantes = entierOuNil(placesRestantes)
+		if o.PlacesRestantes != nil && *o.PlacesRestantes < 0 {
+			zero := 0
+			o.PlacesRestantes = &zero
 		}
-		if placesRestantes.Valid {
-			v := int(placesRestantes.Int64)
-			o.PlacesRestantes = &v
-		}
-
-		if typeFiltre == "" || typeFiltre == o.Type {
-			offres = append(offres, o)
-		}
+		o.InscriptionID = entierOuNil(inscriptionID)
+		o.AttestationID = entierOuNil(attestationID)
+		o.Inscrit = o.InscriptionID != nil
+		offres = append(offres, o)
+	}
+	if err := lignes.Err(); err != nil {
+		envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
+		return
 	}
 
 	envoyerJSON(w, http.StatusOK, offres)
+}
+
+// Texte facultatif : nil si absent ou vide
+func texteOuNil(valeur sql.NullString) *string {
+	if !valeur.Valid || strings.TrimSpace(valeur.String) == "" {
+		return nil
+	}
+	return &valeur.String
+}
+
+func entierOuNil(valeur sql.NullInt64) *int {
+	if !valeur.Valid {
+		return nil
+	}
+	v := int(valeur.Int64)
+	return &v
 }
 
 type InscriptionEntree struct {

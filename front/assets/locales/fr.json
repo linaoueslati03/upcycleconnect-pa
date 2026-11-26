@@ -662,14 +662,62 @@
         "votre_objet": "C'est votre objet."
     },
     "catalogue": {
-        "aucune": "Aucune offre publiée pour le moment.",
+        "a_la_une": "À la une",
+        "aucune_correspondance": "Aucune session ne correspond à votre recherche.",
+        "avec": "avec {nom}",
+        "cette_semaine": "Cette semaine",
+        "complet": "Complet",
+        "effacer_filtres": "Effacer les filtres",
+        "entree_libre": "Entrée libre",
         "erreur_chargement": "Erreur lors du chargement du catalogue",
+        "fiche": {
+            "a_apporter": "À apporter :",
+            "animateur": {
+                "atelier": "Animateur·rice",
+                "evenement": "Organisateur·rice",
+                "formation": "Formateur·rice"
+            },
+            "attestation": "Télécharger l'attestation",
+            "duree": "Durée",
+            "jours": "{n} jour | {n} jour | {n} jours",
+            "ou": "Où",
+            "places": "Places",
+            "places_sur": "{restantes} sur {total}",
+            "prix": "Prix",
+            "quand": "Quand",
+            "sans_attestation": "Aucune attestation n'est disponible pour cette session.",
+            "voir_planning": "Voir dans mon planning"
+        },
+        "filtrer": "Filtrer les sessions",
         "inscription_confirmee": "Inscription confirmée : « {titre} » a été ajouté à votre planning.",
         "inscrit": "Vous êtes inscrit·e",
+        "inscrit_court": "Inscrit·e",
+        "onglets": {
+            "a_venir": "À venir",
+            "mes_inscriptions": "Mes inscriptions",
+            "passees": "Passées"
+        },
         "payer_inscrire": "Payer et s'inscrire ({prix})",
-        "places_restantes": "{nombre} places restantes",
+        "places_disponibles": "Places disponibles",
+        "places_sur": "{restantes} places sur {total}",
+        "plus_que": "Plus aucune place | Plus qu'une place | Plus que {n} places",
+        "rechercher": "Rechercher : palettes, couture, verre, Montreuil…",
         "sinscrire": "S'inscrire",
-        "titre": "Formations, ateliers et événements"
+        "sous_titre": "Formations, ateliers et événements pour apprendre à réparer, transformer et créer. Cliquez sur une session pour voir son détail.",
+        "terminee": "Terminée",
+        "titre": "Formations, ateliers et événements",
+        "tous_lieux": "Tous les lieux",
+        "types": {
+            "atelier": "Ateliers",
+            "evenement": "Événements",
+            "formation": "Formations"
+        },
+        "vide": {
+            "a_venir": "Aucune session n'est prévue pour le moment.",
+            "mes_inscriptions": "Vous n'êtes inscrit·e à aucune session à venir.",
+            "passees": "Vous n'avez encore participé à aucune session."
+        },
+        "voir_detail": "Voir le détail"
     },
     "categorie": {
         "bois": "Bois",

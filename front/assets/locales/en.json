@@ -662,14 +662,62 @@
         "votre_objet": "This is your item."
     },
     "catalogue": {
-        "aucune": "No published offer yet.",
+        "a_la_une": "Featured",
+        "aucune_correspondance": "No session matches your search.",
+        "avec": "with {nom}",
+        "cette_semaine": "This week",
+        "complet": "Full",
+        "effacer_filtres": "Clear filters",
+        "entree_libre": "Free entry",
         "erreur_chargement": "Error while loading the catalogue",
+        "fiche": {
+            "a_apporter": "Bring:",
+            "animateur": {
+                "atelier": "Host",
+                "evenement": "Organiser",
+                "formation": "Trainer"
+            },
+            "attestation": "Download the certificate",
+            "duree": "Duration",
+            "jours": "{n} day | {n} day | {n} days",
+            "ou": "Where",
+            "places": "Spots",
+            "places_sur": "{restantes} of {total}",
+            "prix": "Price",
+            "quand": "When",
+            "sans_attestation": "No certificate is available for this session.",
+            "voir_planning": "See in my schedule"
+        },
+        "filtrer": "Filter sessions",
         "inscription_confirmee": "Registration confirmed: “{titre}” has been added to your schedule.",
         "inscrit": "You are registered",
+        "inscrit_court": "Registered",
+        "onglets": {
+            "a_venir": "Upcoming",
+            "mes_inscriptions": "My registrations",
+            "passees": "Past"
+        },
         "payer_inscrire": "Pay and register ({prix})",
-        "places_restantes": "{nombre} places left",
+        "places_disponibles": "Spots available",
+        "places_sur": "{restantes} of {total} spots",
+        "plus_que": "No spots left | Only 1 spot left | Only {n} spots left",
+        "rechercher": "Search: pallets, sewing, glass, Montreuil…",
         "sinscrire": "Sign up",
-        "titre": "Training, workshops and events"
+        "sous_titre": "Courses, workshops and events to learn how to repair, transform and create. Click a session to see its details.",
+        "terminee": "Finished",
+        "titre": "Training, workshops and events",
+        "tous_lieux": "All locations",
+        "types": {
+            "atelier": "Workshops",
+            "evenement": "Events",
+            "formation": "Courses"
+        },
+        "vide": {
+            "a_venir": "No session is scheduled yet.",
+            "mes_inscriptions": "You are not registered for any upcoming session.",
+            "passees": "You have not attended any session yet."
+        },
+        "voir_detail": "See details"
     },
     "categorie": {
         "bois": "Wood",
