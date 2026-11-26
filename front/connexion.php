@@ -133,7 +133,7 @@
 
                 {{ $t('connexion.pas_de_compte') }}
 
-                <a href="/inscription">
+                <a :href="avecRetour('/inscription')">
                     {{ $t('connexion.creer_compte') }}
                 </a>
 

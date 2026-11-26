@@ -62,8 +62,10 @@ INSERT INTO prestations (titre, categorie_id, tarif, statut)
     ) AS p(titre, categorie, tarif, statut)
     JOIN categories_prestations c ON c.libelle = p.categorie;
 
-INSERT INTO forum_sujets (titre, auteur_utilisateur_id)
-    SELECT 'Où trouver des palettes à Paris ?', id FROM utilisateurs WHERE email = 'particulier@upcycleconnect.fr';
+INSERT INTO forum_sujets (titre, auteur_utilisateur_id, categorie_id)
+    SELECT 'Où trouver des palettes à Paris ?', u.id, c.id
+    FROM utilisateurs u, forum_categories c
+    WHERE u.email = 'particulier@upcycleconnect.fr' AND c.code = 'recup';
 
 INSERT INTO forum_messages (sujet_id, auteur_utilisateur_id, contenu)
     SELECT s.id, u.id, 'Je cherche des palettes pour fabriquer une table basse, vous avez des adresses ?'

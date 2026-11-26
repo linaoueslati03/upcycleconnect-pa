@@ -28,6 +28,7 @@ const ETAPES_TUTORIEL = {
         { cle: "projets", cible: lienMenu("projets.php") },
         { cle: "contrats", cible: lienMenu("contrats.php") },
         { cle: "statistiques", cible: lienMenu("statistiques.php") },
+        { cle: "communaute", cible: lienMenu("forums.php") },
         { cle: "compte", cible: lienMenu("mon-compte.php") },
     ],
     salarie: [
@@ -38,6 +39,8 @@ const ETAPES_TUTORIEL = {
         { cle: "evenements", cible: lienMenu("evenements.php") },
         { cle: "conseils", cible: lienMenu("conseils.php") },
         { cle: "depots", cible: lienMenu("depots.php") },
+        { cle: "forum", cible: lienMenu("forums.php") },
+        { cle: "moderation", cible: lienMenu("moderation.php") },
         { cle: "compte", cible: lienMenu("mon-compte.php") },
     ],
     administrateur: [

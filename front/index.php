@@ -68,6 +68,7 @@
                     <a href="#concept">{{ $t('vitrine.nav.concept') }}</a>
                     <a href="#annonces">{{ $t('vitrine.nav.annonces') }}</a>
                     <a href="#agenda">{{ $t('vitrine.nav.agenda') }}</a>
+                    <a href="/forum">{{ $t('vitrine.nav.forum') }}</a>
                     <a href="#pour-qui">{{ $t('vitrine.nav.pour_qui') }}</a>
                     <a href="#rejoindre">{{ $t('vitrine.nav.rejoindre') }}</a>
                 </nav>
@@ -179,8 +180,34 @@
                 </div>
             </section>
 
+            <!-- Dernières discussions publiques du forum -->
+            <section id="communaute" class="bloc-vitrine bloc-clair">
+                <div class="contenu">
+                    <h2 class="titre-section">{{ $t('vitrine.forum.titre') }}</h2>
+                    <p class="sous-titre-section">{{ $t('vitrine.forum.sous_titre') }}</p>
+
+                    <p v-if="chargement" class="message-vitrine">{{ $t('commun.chargement') }}</p>
+                    <p v-else-if="erreur" class="message-vitrine">{{ $t('vitrine.erreur_chargement') }}</p>
+                    <p v-else-if="!donnees.sujets.length" class="message-vitrine">{{ $t('vitrine.forum.aucun') }}</p>
+
+                    <ul v-else class="grille-discussions">
+                        <li v-for="sujet in donnees.sujets" :key="sujet.id">
+                            <a class="carte-discussion" :href="'/forum?sujet=' + sujet.id">
+                                <span class="pastille pastille-don">{{ $t('forums.categories.' + sujet.categorie + '.nom') }}</span>
+                                <h3>{{ sujet.titre }}</h3>
+                                <p class="discret">{{ reponses(sujet.nb_reponses) }} · {{ $t('forums.dernier_message', { date: date(sujet.dernier_message) }) }}</p>
+                            </a>
+                        </li>
+                    </ul>
+
+                    <div class="centre">
+                        <a class="bouton-vitrine bouton-plein" href="/forum">{{ $t('vitrine.forum.voir_tout') }}</a>
+                    </div>
+                </div>
+            </section>
+
             <!-- Pour qui ? -->
-            <section id="pour-qui" class="bloc-vitrine bloc-clair">
+            <section id="pour-qui" class="bloc-vitrine">
                 <div class="contenu">
                     <h2 class="titre-section">{{ $t('vitrine.pour_qui.titre') }}</h2>
                     <div class="grille-profils">
@@ -221,6 +248,7 @@
 
     </div>
 
+    <script src="<?= ressource("assets/js/vitrine.js") ?>"></script>
     <script src="<?= ressource("assets/js/accueil.js") ?>"></script>
 </body>
 

@@ -50,7 +50,8 @@ demarrerApp({
                 window.location.href = pageMonCompte();
                 return;
             }
-            window.location.href = espace;
+            // Arrivée depuis une page publique (ex. le forum) : on y revient, sinon on va dans son espace
+            window.location.href = adresseDeRetour() || espace;
         },
     },
 });

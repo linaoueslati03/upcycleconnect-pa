@@ -24,11 +24,15 @@ type SignalementModeration struct {
 }
 
 type SujetModeration struct {
-	ID        int       `json:"id"`
-	Titre     string    `json:"titre"`
-	Auteur    string    `json:"auteur"`
-	Statut    string    `json:"statut"`
-	CreatedAt time.Time `json:"created_at"`
+	ID         int       `json:"id"`
+	Titre      string    `json:"titre"`
+	Auteur     string    `json:"auteur"`
+	Statut     string    `json:"statut"`
+	Visibilite string    `json:"visibilite"`
+	Categorie  string    `json:"categorie"`
+	Epingle    bool      `json:"epingle"`
+	Contenu    string    `json:"contenu"`
+	CreatedAt  time.Time `json:"created_at"`
 }
 
 type DecisionEntree struct {
@@ -209,8 +213,12 @@ func (s *Serveur) gererListeSujetsModeration(w http.ResponseWriter, r *http.Requ
 	}
 
 	lignes, err := s.db.Query(`
-		SELECT f.id, f.titre, `+nomComplet+`, f.statut, f.created_at
-		FROM forum_sujets f JOIN utilisateurs u ON u.id = f.auteur_utilisateur_id
+		SELECT f.id, f.titre, `+nomComplet+`, f.statut, f.visibilite, c.code, f.epingle, f.created_at,
+		       COALESCE((SELECT m.contenu FROM forum_messages m WHERE m.sujet_id = f.id
+		                 ORDER BY m.created_at, m.id LIMIT 1), '')
+		FROM forum_sujets f
+		JOIN utilisateurs u ON u.id = f.auteur_utilisateur_id
+		JOIN forum_categories c ON c.id = f.categorie_id
 		WHERE $1 = 'tous' OR f.statut = $1
 		ORDER BY f.created_at DESC`, statut)
 	if err != nil {
@@ -222,7 +230,8 @@ func (s *Serveur) gererListeSujetsModeration(w http.ResponseWriter, r *http.Requ
 	sujets := make([]SujetModeration, 0)
 	for lignes.Next() {
 		var su SujetModeration
-		if err := lignes.Scan(&su.ID, &su.Titre, &su.Auteur, &su.Statut, &su.CreatedAt); err != nil {
+		if err := lignes.Scan(&su.ID, &su.Titre, &su.Auteur, &su.Statut, &su.Visibilite, &su.Categorie, &su.Epingle,
+			&su.CreatedAt, &su.Contenu); err != nil {
 			envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
 			return
 		}
@@ -276,4 +285,58 @@ func (s *Serveur) gererStatutSujet(w http.ResponseWriter, r *http.Request) {
 	}
 
 	envoyerJSON(w, http.StatusOK, map[string]string{"statut": statut})
+}
+
+type EpingleEntree struct {
+	Epingle bool `json:"epingle"`
+}
+
+// PUT /api/forums/sujets/{id}/epingle : un modérateur épingle un sujet validé (il reste en tête de sa catégorie)
+// ou le désépingle.
+func (s *Serveur) gererEpingleSujet(w http.ResponseWriter, r *http.Request) {
+	moderateurID, _, ok := s.exigerSalarieOuAdmin(w, r)
+	if !ok {
+		return
+	}
+	id, err := idDepuisChemin(r)
+	if err != nil {
+		envoyerErreur(w, http.StatusBadRequest, "identifiant invalide")
+		return
+	}
+	var entree EpingleEntree
+	if err := json.NewDecoder(r.Body).Decode(&entree); err != nil {
+		envoyerErreur(w, http.StatusBadRequest, "corps de requête JSON invalide")
+		return
+	}
+
+	tx, err := s.db.Begin()
+	if err != nil {
+		envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
+		return
+	}
+	defer tx.Rollback()
+
+	resultat, err := tx.Exec("UPDATE forum_sujets SET epingle = $1 WHERE id = $2 AND statut = 'valide'", entree.Epingle, id)
+	if err != nil {
+		envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
+		return
+	}
+	if lignes, _ := resultat.RowsAffected(); lignes == 0 {
+		envoyerErreur(w, http.StatusNotFound, "sujet validé introuvable")
+		return
+	}
+	action := "desepingle"
+	if entree.Epingle {
+		action = "epingle"
+	}
+	if err := journaliserModeration(tx, moderateurID, "sujet", id, action); err != nil {
+		envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
+		return
+	}
+	if err := tx.Commit(); err != nil {
+		envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
+		return
+	}
+
+	envoyerJSON(w, http.StatusOK, map[string]bool{"epingle": entree.Epingle})
 }

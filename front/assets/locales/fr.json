@@ -259,8 +259,11 @@
             "aucun_sujet": "Aucun sujet.",
             "auteur": "Auteur",
             "date": "Date",
+            "desepingler": "Désépingler",
             "en_attente": "En attente",
+            "epingler": "Épingler",
             "erreur_chargement": "Erreur lors du chargement de la modération",
+            "explication_sujets": "Un sujet n'apparaît sur le forum qu'une fois validé. Les sujets publics sont lisibles par tous les visiteurs du site, les autres seulement par les inscrits connectés.",
             "masquer": "Masquer le message",
             "message": "Message",
             "motif": "Motif",
@@ -283,7 +286,9 @@
             "sujets": "Sujets",
             "titre": "Modération des forums",
             "traites": "Traités",
-            "valides": "Validés"
+            "valides": "Validés",
+            "visibilite": "Visibilité",
+            "voir_sujet": "Voir"
         },
         "notifications": {
             "anglais": "Anglais",
@@ -936,19 +941,124 @@
         "precedente": "Page précédente"
     },
     "forums": {
+        "a_ecrit": "{auteur} a écrit :",
+        "aide_citation": "Pour citer un passage, utilisez « Citer » sur le message : les lignes qui commencent par « > » s'affichent en citation.",
         "aucun": "Aucun sujet pour le moment.",
+        "aucun_message": "Aucun message",
+        "aucun_resultat": "Aucun sujet ne correspond à votre recherche.",
+        "categories": {
+            "bois": {
+                "description": "Restaurer, décaper, transformer palettes et vieux meubles",
+                "nom": "Bois & mobilier"
+            },
+            "communaute": {
+                "description": "Présentations, événements, idées pour UpcycleConnect",
+                "nom": "Vie de la communauté"
+            },
+            "entraide": {
+                "description": "Une question sur une technique, un outil, un matériau ?",
+                "nom": "Entraide & questions"
+            },
+            "metal_verre_plastique": {
+                "description": "Soudure, bocaux, bouteilles, objets en plastique",
+                "nom": "Métal, verre & plastique"
+            },
+            "projets": {
+                "description": "Montrez vos créations, avant / après",
+                "nom": "Projets & réalisations"
+            },
+            "recup": {
+                "description": "Où trouver des matériaux, dons et échanges près de chez vous",
+                "nom": "Récup' & bons plans"
+            },
+            "textile": {
+                "description": "Vêtements, chutes de tissu, tricot, réparation",
+                "nom": "Textile & couture"
+            }
+        },
+        "choisir_categorie": "Choisir une catégorie",
+        "citer": "Citer",
+        "colonnes": {
+            "categorie": "Catégorie",
+            "dernier_message": "Dernier message",
+            "messages": "Messages",
+            "reponses": "Réponses",
+            "sujet": "Sujet",
+            "sujets": "Sujets",
+            "vues": "Vues"
+        },
+        "compte_messages": "Aucun message | {n} message | {n} messages",
+        "compte_reponses": "Aucune réponse | {n} réponse | {n} réponses",
+        "compte_sujets": "Aucun sujet | {n} sujet | {n} sujets",
+        "compte_vues": "Aucune vue | {n} vue | {n} vues",
+        "dernier_membre": "Bienvenue à notre dernier membre, {nom}",
+        "dernier_message": "dernier message le {date}",
         "en_attente": "En attente de modération",
+        "en_attente_texte": "Votre sujet sera visible par les autres membres dès qu'un modérateur l'aura validé.",
+        "envoye": "Votre sujet est envoyé : il sera visible après validation par l'équipe.",
+        "envoyer": "Envoyer la réponse",
         "envoyer_signalement": "Envoyer le signalement",
+        "epingle": "Épinglé",
         "erreur_chargement": "Erreur lors du chargement des sujets",
+        "fil_ariane": "Vous êtes ici",
+        "index": "Forum",
+        "introuvable": "Ce sujet n'existe pas ou n'est plus disponible.",
+        "membre_depuis": "Membre depuis {date}",
         "message": "Message",
         "motif": "Motif du signalement",
         "nouveau": "Nouveau sujet",
+        "page": "Page {page} sur {total}",
+        "pages": "Pages des sujets",
         "par": "Par {auteur}",
+        "par_le": "par {auteur}, {date}",
+        "publie": "Votre sujet est publié.",
+        "rechercher": "Rechercher dans le forum…",
+        "rechercher_categorie": "Rechercher dans cette catégorie…",
+        "rejoindre": {
+            "texte": "Créez un compte gratuit pour publier, répondre aux autres membres et lire les discussions réservées aux membres.",
+            "titre": "Envie de participer ?"
+        },
         "repondre": "Répondre",
+        "reserve": {
+            "texte": "Connectez-vous ou créez un compte gratuit pour le lire et y participer.",
+            "titre": "Ce sujet est réservé aux membres"
+        },
+        "reserves": "{n} discussion est réservée aux membres. | {n} discussions sont réservées aux membres.",
+        "resultats": "Résultats pour « {q} »",
+        "roles": {
+            "artisan": "Artisan",
+            "equipe": "Équipe",
+            "membre": "Membre"
+        },
+        "se_connecter_pour_lire": "Se connecter pour les lire",
         "signalement_envoye": "Merci, le message a été signalé à l'équipe de modération.",
         "signaler": "Signaler",
-        "tous_les_sujets": "Tous les sujets",
-        "votre_reponse": "Votre réponse"
+        "sous_titre": "Conseils, bons plans et projets d'upcycling : posez vos questions et partagez votre expérience.",
+        "statistiques": "{sujets} sujets · {messages} messages · {membres} membres",
+        "titre": "Forum de la communauté",
+        "titre_page": "Forum",
+        "tri": {
+            "actifs": "Les plus actifs",
+            "recents": "Récents"
+        },
+        "trier": "Trier les sujets",
+        "validation_info": "Votre sujet sera relu par l'équipe avant d'être publié.",
+        "visibilite": {
+            "membres": {
+                "etiquette": "Membres",
+                "texte": "Visible uniquement par les inscrits connectés",
+                "titre": "Membres seulement"
+            },
+            "public": {
+                "etiquette": "Public",
+                "texte": "Visible aussi par les visiteurs du site",
+                "titre": "Tout le monde"
+            },
+            "question": "Qui peut lire ce sujet ?"
+        },
+        "votre_reponse": "Votre réponse",
+        "vous": "Par vous",
+        "vous_meme": "Vous"
     },
     "inscription": {
         "compte_cree_espace_indisponible": "Votre compte est créé. L'espace professionnel sera bientôt disponible.",
@@ -1287,7 +1397,7 @@
                 "titre": "Le catalogue"
             },
             "communaute": {
-                "texte": "Échangez avec les autres membres sur les forums et partagez vos projets d'upcycling.",
+                "texte": "Échangez avec les autres membres sur le forum : posez vos questions, partagez vos projets, et choisissez si chaque sujet est public ou réservé aux membres.",
                 "titre": "La communauté"
             },
             "compte": {
@@ -1315,6 +1425,10 @@
             "bienvenue": {
                 "texte": "Voici un rapide tour des outils mis à votre disposition. Le menu de gauche vous donne accès à tout.",
                 "titre": "Bienvenue sur votre espace professionnel !"
+            },
+            "communaute": {
+                "texte": "Le forum réunit particuliers et artisans : répondez aux questions, partagez votre savoir-faire et faites connaître votre travail.",
+                "titre": "La communauté"
             },
             "compte": {
                 "texte": "Modifiez vos informations, votre langue et votre mot de passe. Vous pourrez aussi revoir ce tutoriel à tout moment.",
@@ -1365,6 +1479,14 @@
             "formations": {
                 "texte": "Créez vos formations : elles sont publiées après validation par un responsable.",
                 "titre": "Vos formations"
+            },
+            "forum": {
+                "texte": "Animez la communauté : vos sujets sont publiés directement, sans attendre de validation.",
+                "titre": "Le forum"
+            },
+            "moderation": {
+                "texte": "Validez ou refusez les nouveaux sujets du forum et traitez les messages signalés par les membres.",
+                "titre": "La modération"
             },
             "planning": {
                 "texte": "Vos formations, ateliers et événements de la semaine, au même endroit.",
@@ -1422,12 +1544,20 @@
         "cta_professionnel": "Je suis un professionnel",
         "decouvrir": "Découvrir",
         "erreur_chargement": "Le contenu n'a pas pu être chargé. Réessayez dans quelques instants.",
+        "forum": {
+            "aucun": "Aucune discussion publique pour le moment.",
+            "sous_titre": "Les dernières discussions ouvertes à tous sur le forum.",
+            "titre": "La communauté en parle",
+            "voir_tout": "Voir le forum"
+        },
         "mon_espace": "Mon espace",
         "nav": {
+            "accueil": "Accueil",
             "agenda": "Agenda",
             "annonces": "Annonces",
             "compte": "Compte et langue",
             "concept": "Le concept",
+            "forum": "Forum",
             "pour_qui": "Pour qui ?",
             "rejoindre": "Nous rejoindre",
             "sections": "Sections de la page"

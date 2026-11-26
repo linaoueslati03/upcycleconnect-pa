@@ -1,3 +1,5 @@
+// Modération des forums (sujets à valider, messages signalés), pour les administrateurs (back-office)
+// et les salariés (espace salarié). Gabarit commun : front/inclus/moderation-forums.php
 demarrerApp({
     data() {
         return {
@@ -69,6 +71,20 @@ demarrerApp({
             if (await this.decider(`/moderation/signalements/${signalementID}`, "rejete")) {
                 this.chargerSignalements();
             }
+        },
+
+        // Un sujet épinglé reste en tête de sa catégorie (règles, annonces de l'équipe)
+        async epingler(sujetID, epingle) {
+            this.erreur = "";
+            const reponse = await appelerApi(`/forums/sujets/${sujetID}/epingle`, {
+                method: "PUT",
+                body: JSON.stringify({ epingle }),
+            });
+            if (!reponse.ok) {
+                this.erreur = (await reponse.json()).erreur;
+                return;
+            }
+            this.chargerSujets();
         },
 
         async changerStatutSujet(sujetID, statut) {

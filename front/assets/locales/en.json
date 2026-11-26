@@ -259,8 +259,11 @@
             "aucun_sujet": "No topics.",
             "auteur": "Author",
             "date": "Date",
+            "desepingler": "Unpin",
             "en_attente": "Pending",
+            "epingler": "Pin",
             "erreur_chargement": "Error while loading moderation",
+            "explication_sujets": "A topic only appears on the forum once approved. Public topics can be read by every website visitor, the others only by signed-in members.",
             "masquer": "Hide message",
             "message": "Message",
             "motif": "Reason",
@@ -283,7 +286,9 @@
             "sujets": "Topics",
             "titre": "Forum moderation",
             "traites": "Handled",
-            "valides": "Approved"
+            "valides": "Approved",
+            "visibilite": "Visibility",
+            "voir_sujet": "View"
         },
         "notifications": {
             "anglais": "English",
@@ -936,19 +941,124 @@
         "precedente": "Previous page"
     },
     "forums": {
+        "a_ecrit": "{auteur} wrote:",
+        "aide_citation": "To quote a passage, use “Quote” on the message: lines starting with “>” are shown as a quote.",
         "aucun": "No topic yet.",
+        "aucun_message": "No posts",
+        "aucun_resultat": "No topic matches your search.",
+        "categories": {
+            "bois": {
+                "description": "Restore, strip, transform pallets and old furniture",
+                "nom": "Wood & furniture"
+            },
+            "communaute": {
+                "description": "Introductions, events, ideas for UpcycleConnect",
+                "nom": "Community life"
+            },
+            "entraide": {
+                "description": "A question about a technique, a tool, a material?",
+                "nom": "Help & questions"
+            },
+            "metal_verre_plastique": {
+                "description": "Welding, jars, bottles, plastic items",
+                "nom": "Metal, glass & plastic"
+            },
+            "projets": {
+                "description": "Show your creations, before / after",
+                "nom": "Projects & creations"
+            },
+            "recup": {
+                "description": "Where to find materials, donations and swaps near you",
+                "nom": "Salvage & good deals"
+            },
+            "textile": {
+                "description": "Clothes, fabric scraps, knitting, mending",
+                "nom": "Textile & sewing"
+            }
+        },
+        "choisir_categorie": "Choose a category",
+        "citer": "Quote",
+        "colonnes": {
+            "categorie": "Category",
+            "dernier_message": "Last post",
+            "messages": "Posts",
+            "reponses": "Replies",
+            "sujet": "Topic",
+            "sujets": "Topics",
+            "vues": "Views"
+        },
+        "compte_messages": "No posts | {n} post | {n} posts",
+        "compte_reponses": "No replies | {n} reply | {n} replies",
+        "compte_sujets": "No topics | {n} topic | {n} topics",
+        "compte_vues": "No views | {n} view | {n} views",
+        "dernier_membre": "Welcome to our newest member, {nom}",
+        "dernier_message": "last message on {date}",
         "en_attente": "Awaiting moderation",
+        "en_attente_texte": "Your topic will be visible to other members as soon as a moderator approves it.",
+        "envoye": "Your topic has been sent: it will be visible once our team approves it.",
+        "envoyer": "Post reply",
         "envoyer_signalement": "Send report",
+        "epingle": "Pinned",
         "erreur_chargement": "Error while loading topics",
+        "fil_ariane": "You are here",
+        "index": "Forum",
+        "introuvable": "This topic does not exist or is no longer available.",
+        "membre_depuis": "Member since {date}",
         "message": "Message",
         "motif": "Reason for reporting",
         "nouveau": "New topic",
+        "page": "Page {page} of {total}",
+        "pages": "Topic pages",
         "par": "By {auteur}",
+        "par_le": "by {auteur}, {date}",
+        "publie": "Your topic is published.",
+        "rechercher": "Search the forum…",
+        "rechercher_categorie": "Search this category…",
+        "rejoindre": {
+            "texte": "Create a free account to post, reply to other members and read members-only discussions.",
+            "titre": "Want to join in?"
+        },
         "repondre": "Reply",
+        "reserve": {
+            "texte": "Sign in or create a free account to read it and join the discussion.",
+            "titre": "This topic is reserved for members"
+        },
+        "reserves": "{n} discussion is reserved for members. | {n} discussions are reserved for members.",
+        "resultats": "Results for “{q}”",
+        "roles": {
+            "artisan": "Craftsperson",
+            "equipe": "Team",
+            "membre": "Member"
+        },
+        "se_connecter_pour_lire": "Sign in to read them",
         "signalement_envoye": "Thank you, the message has been reported to the moderation team.",
         "signaler": "Report",
-        "tous_les_sujets": "All topics",
-        "votre_reponse": "Your reply"
+        "sous_titre": "Tips, good deals and upcycling projects: ask your questions and share your experience.",
+        "statistiques": "{sujets} topics · {messages} posts · {membres} members",
+        "titre": "Community forum",
+        "titre_page": "Forum",
+        "tri": {
+            "actifs": "Most active",
+            "recents": "Recent"
+        },
+        "trier": "Sort topics",
+        "validation_info": "Our team will review your topic before it is published.",
+        "visibilite": {
+            "membres": {
+                "etiquette": "Members",
+                "texte": "Visible only to signed-in members",
+                "titre": "Members only"
+            },
+            "public": {
+                "etiquette": "Public",
+                "texte": "Also visible to website visitors",
+                "titre": "Everyone"
+            },
+            "question": "Who can read this topic?"
+        },
+        "votre_reponse": "Your reply",
+        "vous": "By you",
+        "vous_meme": "You"
     },
     "inscription": {
         "compte_cree_espace_indisponible": "Your account has been created. The professional area will be available soon.",
@@ -1287,7 +1397,7 @@
                 "titre": "The catalogue"
             },
             "communaute": {
-                "texte": "Talk with other members on the forums and share your upcycling projects.",
+                "texte": "Talk with other members on the forum: ask questions, share your projects, and choose whether each topic is public or members-only.",
                 "titre": "The community"
             },
             "compte": {
@@ -1315,6 +1425,10 @@
             "bienvenue": {
                 "texte": "Here is a quick tour of the tools available to you. The menu on the left gives you access to everything.",
                 "titre": "Welcome to your professional space!"
+            },
+            "communaute": {
+                "texte": "The forum brings together individuals and craftspeople: answer questions, share your know-how and showcase your work.",
+                "titre": "The community"
             },
             "compte": {
                 "texte": "Edit your details, your language and your password. You can also replay this tutorial at any time.",
@@ -1365,6 +1479,14 @@
             "formations": {
                 "texte": "Create your training courses: they are published once a manager approves them.",
                 "titre": "Your training courses"
+            },
+            "forum": {
+                "texte": "Bring the community to life: your topics are published right away, without waiting for approval.",
+                "titre": "The forum"
+            },
+            "moderation": {
+                "texte": "Approve or reject new forum topics and handle messages reported by members.",
+                "titre": "Moderation"
             },
             "planning": {
                 "texte": "Your training courses, workshops and events of the week, all in one place.",
@@ -1422,12 +1544,20 @@
         "cta_professionnel": "I am a professional",
         "decouvrir": "Discover",
         "erreur_chargement": "The content could not be loaded. Please try again in a moment.",
+        "forum": {
+            "aucun": "No public discussion yet.",
+            "sous_titre": "The latest discussions open to everyone on the forum.",
+            "titre": "The community is talking",
+            "voir_tout": "Go to the forum"
+        },
         "mon_espace": "My space",
         "nav": {
+            "accueil": "Home",
             "agenda": "Events",
             "annonces": "Listings",
             "compte": "Account and language",
             "concept": "The concept",
+            "forum": "Forum",
             "pour_qui": "Who is it for?",
             "rejoindre": "Join us",
             "sections": "Page sections"

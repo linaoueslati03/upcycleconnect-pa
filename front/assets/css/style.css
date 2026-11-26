@@ -602,6 +602,38 @@ a.btn-primary {
 
 /* ---------- Tableaux ---------- */
 
+/* Modération des forums : titre du sujet et début de son premier message ; message masqué en rouge */
+.sujet-moderation {
+    max-width: 420px;
+}
+
+.sujet-moderation strong,
+.sujet-moderation .discret {
+    display: block;
+    overflow-wrap: anywhere;
+}
+
+.sujet-moderation .categorie-moderation {
+    display: block;
+    margin-top: 2px;
+    color: var(--vert-fonce);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.sujet-moderation .discret {
+    display: -webkit-box;
+    margin-top: 4px;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+}
+
+.message-masque {
+    color: var(--rouge);
+    font-weight: 600;
+}
+
 .tableau {
     width: 100%;
     border-collapse: collapse;

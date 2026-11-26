@@ -66,7 +66,8 @@ demarrerApp({
                 }
 
                 enregistrerConnexion(resultat);
-                window.location.href = espace;
+                // Arrivée depuis une page publique (ex. le forum) : on y revient, sinon on va dans son espace
+                window.location.href = adresseDeRetour() || espace;
             } catch (erreur) {
                 this.erreur = t("commun.serveur_injoignable");
             } finally {

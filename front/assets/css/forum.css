@@ -1,0 +1,709 @@
+/* Forum public (forum.php). Reprend l'en-tête, les boutons et le choix de langue de l'accueil (accueil.css) :
+   même photo en fond, mais en bandeau court. Étiquettes rectangulaires, pas d'icônes décoratives. */
+
+/* ---------- En-tête ---------- */
+
+.page-forum .bandeau-forum {
+    min-height: 0;
+    padding-bottom: 44px;
+}
+
+.page-forum .liens-principaux a.actif {
+    border-bottom-color: #fff;
+}
+
+/* Titre aligné sur la colonne des sujets */
+.page-forum .titre-forum {
+    max-width: 920px;
+    margin-top: 42px;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+}
+
+.page-forum .titre-forum h1 {
+    margin: 0 0 8px;
+    color: #fff;
+    font-family: var(--police-titres);
+    font-size: 40px;
+    font-weight: 600;
+    text-transform: uppercase;
+}
+
+.titre-forum p {
+    max-width: 640px;
+    margin: 0;
+    font-size: 17px;
+}
+
+/* ---------- Contenu ---------- */
+
+.page-forum main {
+    min-height: 55vh;
+    background: var(--fond-clair);
+}
+
+/* « .page-forum .forum » : même poids que « .page-accueil .contenu » (accueil.css), déclaré après lui */
+.page-forum .forum {
+    max-width: 920px;
+    padding-top: 40px;
+    padding-bottom: 70px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.page-forum .message-vitrine {
+    margin: 10px 0;
+}
+
+.page-forum .succes,
+.page-forum .erreur {
+    margin: 0;
+}
+
+/* Recherche, tri et nouveau sujet */
+.barre-forum {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+}
+
+.barre-forum input[type="search"] {
+    flex: 1 1 260px;
+    min-width: 0;
+    height: 42px;
+    padding: 0 14px;
+    border: 1px solid var(--bordure);
+    border-radius: var(--rayon);
+    background: #fff;
+    font-family: var(--police-texte);
+    font-size: 15px;
+}
+
+.tris {
+    display: flex;
+    gap: 4px;
+}
+
+.tri {
+    padding: 9px 12px;
+    border: none;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: var(--texte-doux);
+    font-family: var(--police-texte);
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.tri.actif {
+    border-bottom-color: var(--vert);
+    color: var(--texte);
+    font-weight: 600;
+}
+
+.page-forum :is(.tri, .actions-message button, .barre-forum input, .fil-ariane a, .tableau-forum a, .numero-message):focus-visible {
+    outline: 3px solid #8295ae;
+    outline-offset: 2px;
+}
+
+.page-forum .bouton-vitrine {
+    cursor: pointer;
+}
+
+.page-forum .bouton-vitrine:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+/* Fil d'Ariane : Forum › Catégorie › Sujet */
+.fil-ariane {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    color: var(--texte-doux);
+    font-size: 14px;
+}
+
+.page-forum .fil-ariane a {
+    color: var(--vert-fonce);
+    font-weight: 500;
+    text-decoration: none;
+}
+
+.page-forum .fil-ariane a:hover {
+    text-decoration: underline;
+}
+
+.fil-ariane [aria-current] {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+/* Tableaux du forum (index des catégories, sujets d'une catégorie) */
+.tableau-forum-conteneur {
+    border: 1px solid var(--bordure);
+    border-radius: var(--rayon);
+    overflow: hidden;
+    background: #fff;
+}
+
+.tableau-forum {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+}
+
+.tableau-forum th {
+    padding: 11px 16px;
+    background: var(--nuit-clair);
+    color: #fff;
+    font-family: var(--police-titres);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.6px;
+    text-align: left;
+    text-transform: uppercase;
+}
+
+.tableau-forum td {
+    padding: 14px 16px;
+    border-top: 1px solid var(--bordure);
+    vertical-align: middle;
+}
+
+.tableau-forum tbody tr:hover td {
+    background: #fbfaf8;
+}
+
+.tableau-forum .col-n {
+    width: 92px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+
+.tableau-forum td.col-n {
+    font-weight: 600;
+}
+
+.tableau-forum .col-dernier {
+    width: 230px;
+}
+
+.tableau-forum td.col-dernier {
+    color: var(--texte-doux);
+    font-size: 13px;
+}
+
+.tableau-forum td.col-dernier > * {
+    display: block;
+}
+
+.page-forum :is(.nom-categorie, .titre-sujet, .titre-dernier) {
+    color: var(--texte);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+
+.page-forum :is(.nom-categorie, .titre-sujet, .titre-dernier):hover {
+    color: var(--vert-fonce);
+    text-decoration: underline;
+}
+
+.page-forum .nom-categorie {
+    color: var(--vert-fonce);
+    font-family: var(--police-titres);
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.page-forum .titre-sujet {
+    font-weight: 600;
+    font-size: 15px;
+}
+
+.page-forum .titre-dernier {
+    max-width: 210px;
+    overflow: hidden;
+    color: var(--texte);
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.description {
+    display: block;
+    margin-top: 3px;
+    color: var(--texte-doux);
+    font-size: 13px;
+}
+
+/* Sur mobile, les colonnes de chiffres disparaissent : leurs valeurs passent sous le titre */
+.meta-mobile {
+    display: none;
+}
+
+.ligne-epinglee td {
+    background: var(--vert-clair);
+}
+
+.tableau-forum tbody tr.ligne-epinglee:hover td {
+    background: var(--vert-clair);
+}
+
+.entete-categorie h2 {
+    margin: 0 0 4px;
+    font-size: 24px;
+    letter-spacing: normal;
+    text-transform: none;
+}
+
+.entete-categorie p {
+    margin: 0;
+    color: var(--texte-doux);
+}
+
+.statistiques-forum {
+    margin: 0;
+    padding-top: 12px;
+    border-top: 1px solid var(--bordure);
+    color: var(--texte-doux);
+    font-size: 14px;
+}
+
+/* Étiquettes rectangulaires (même forme que les étiquettes de l'accueil) */
+.etiquettes {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-right: 6px;
+    vertical-align: 1px;
+}
+
+.etiquettes:empty {
+    display: none;
+}
+
+.etiquette {
+    display: inline-block;
+    padding: 1px 7px;
+    border-left: 3px solid var(--nuit);
+    border-radius: 2px;
+    background: var(--beige);
+    color: var(--nuit);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+}
+
+.etiquette-epingle {
+    border-left-color: var(--vert);
+    background: #d7e8d4;
+    color: var(--vert-fonce);
+}
+
+.etiquette-attente {
+    border-left-color: #b26a00;
+    background: #fbf1dc;
+    color: #8a5200;
+}
+
+/* Pages */
+.pagination-forum {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    color: var(--texte-doux);
+    font-size: 14px;
+}
+
+/* Sujets réservés aux membres (visiteur) : seulement leur nombre */
+.sujets-reserves {
+    padding: 14px 18px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    border: 1px dashed var(--beige-fonce);
+    border-radius: var(--rayon);
+    color: var(--texte-doux);
+}
+
+/* Encadré « Envie de participer ? » / « Réservé aux membres » */
+.encadre-forum {
+    padding: 20px 22px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    border: 1px solid var(--vert);
+    border-radius: var(--rayon);
+    background: var(--vert-clair);
+}
+
+.encadre-forum > div:first-child {
+    flex: 1 1 320px;
+}
+
+.encadre-forum strong {
+    font-family: var(--police-titres);
+    font-size: 17px;
+}
+
+.encadre-forum p {
+    margin: 4px 0 0;
+    color: var(--texte-doux);
+}
+
+.actions-encadre {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+/* ---------- Un sujet ---------- */
+
+.sujet-forum {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.sujet-forum > header {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+.page-forum .sujet-forum h2 {
+    margin: 0;
+    font-size: 26px;
+    letter-spacing: normal;
+    text-transform: none;
+    overflow-wrap: anywhere;
+}
+
+.note-attente {
+    margin: 0;
+    padding: 12px 16px;
+    border-left: 3px solid #b26a00;
+    background: #fbf1dc;
+    color: #6b4200;
+}
+
+.messages-forum {
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    list-style: none;
+}
+
+/* Un message : la carte de l'auteur à gauche, le message à droite */
+.message-forum {
+    display: grid;
+    grid-template-columns: 180px minmax(0, 1fr);
+    border: 1px solid var(--bordure);
+    border-radius: var(--rayon);
+    background: #fff;
+    overflow: hidden;
+    scroll-margin-top: 20px;
+}
+
+.message-forum:target {
+    border-color: var(--vert);
+}
+
+.carte-auteur {
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    border-right: 1px solid var(--bordure);
+    background: var(--fond-clair);
+    color: var(--texte-doux);
+    font-size: 12px;
+}
+
+.initiales {
+    width: 46px;
+    height: 46px;
+    margin-bottom: 6px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--nuit-clair);
+    color: #fff;
+    font-family: var(--police-titres);
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.initiales-artisan {
+    background: var(--brun);
+}
+
+.initiales-equipe {
+    background: var(--vert);
+}
+
+.nom-auteur {
+    color: var(--texte);
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+
+.role-auteur {
+    margin-bottom: 4px;
+    padding: 1px 7px;
+    border-radius: 2px;
+    background: var(--beige);
+    color: var(--texte);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+}
+
+.role-artisan {
+    background: var(--brun);
+    color: #fff;
+}
+
+.role-equipe {
+    background: var(--vert);
+    color: #fff;
+}
+
+.corps-message {
+    padding: 14px 20px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+}
+
+.entete-message {
+    padding-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    border-bottom: 1px solid var(--bordure);
+    color: var(--texte-doux);
+    font-size: 13px;
+}
+
+.page-forum .numero-message {
+    color: var(--vert-fonce);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.corps-message p {
+    margin: 0;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+/* Citation d'un autre message : la première ligne (« Sophie M. a écrit : ») en gras */
+.corps-message blockquote {
+    margin: 0;
+    padding: 10px 14px;
+    border-left: 3px solid var(--beige-fonce);
+    background: var(--fond-clair);
+    color: var(--texte-doux);
+    font-size: 14px;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+.corps-message blockquote::first-line {
+    color: var(--texte);
+    font-weight: 600;
+}
+
+.actions-message {
+    margin-top: auto;
+    display: flex;
+    justify-content: flex-end;
+    gap: 16px;
+}
+
+.actions-message button {
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--texte-doux);
+    font-family: var(--police-texte);
+    font-size: 13px;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.actions-message button:hover {
+    color: var(--vert-fonce);
+}
+
+.actions-message .signaler:hover {
+    color: var(--rouge);
+}
+
+.reponse-forum {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.reponse-forum label {
+    font-weight: 600;
+}
+
+.reponse-forum textarea {
+    min-height: 110px;
+    padding: 12px 14px;
+    border: 1px solid var(--bordure);
+    border-radius: var(--rayon);
+    background: #fff;
+    font-family: var(--police-texte);
+    font-size: 15px;
+    resize: vertical;
+}
+
+/* ---------- Fenêtre « Nouveau sujet » : choix de la visibilité ---------- */
+
+.choix-visibilite {
+    margin: 0 0 14px;
+    padding: 0;
+    border: none;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.choix-visibilite legend {
+    margin-bottom: 8px;
+    padding: 0;
+    font-weight: 600;
+}
+
+.choix-visibilite label {
+    padding: 12px;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    border: 1px solid var(--bordure);
+    border-radius: var(--rayon);
+    cursor: pointer;
+}
+
+.choix-visibilite label.choisi {
+    border-color: var(--vert);
+    background: var(--vert-clair);
+}
+
+.choix-visibilite input {
+    margin-top: 3px;
+    accent-color: var(--vert);
+}
+
+.choix-visibilite strong,
+.choix-visibilite .discret {
+    display: block;
+}
+
+/* ---------- Mobile ---------- */
+
+@media (max-width: 650px) {
+    /* L'accueil cache ses liens sur mobile (on y défile) ; ici ils restent, pour revenir à l'accueil */
+    .page-forum .liens-principaux {
+        display: flex;
+        gap: 6px 18px;
+    }
+
+    .page-forum .liens-principaux a {
+        font-size: 13px;
+    }
+
+    .page-forum .titre-forum h1 {
+        font-size: 28px;
+    }
+
+    .titre-forum {
+        margin-top: 24px;
+    }
+
+    .page-forum .bandeau-forum {
+        padding-bottom: 28px;
+    }
+
+    .page-forum .forum {
+        padding-top: 24px;
+    }
+
+    .tableau-forum .col-n,
+    .tableau-forum .col-dernier {
+        display: none;
+    }
+
+    .meta-mobile {
+        display: block;
+        margin-top: 4px;
+        color: var(--texte-doux);
+        font-size: 12px;
+    }
+
+    .tableau-forum td {
+        padding: 12px 14px;
+    }
+
+    /* La carte de l'auteur passe au-dessus du message, sur une ligne */
+    .message-forum {
+        grid-template-columns: 1fr;
+    }
+
+    .carte-auteur {
+        padding: 10px 14px;
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 10px;
+        border-right: none;
+        border-bottom: 1px solid var(--bordure);
+    }
+
+    .initiales {
+        width: 34px;
+        height: 34px;
+        margin: 0;
+        font-size: 13px;
+    }
+
+    .role-auteur {
+        margin: 0;
+    }
+
+    .corps-message {
+        padding: 12px 14px;
+    }
+
+    .choix-visibilite {
+        grid-template-columns: 1fr;
+    }
+
+    .encadre-forum .bouton-vitrine,
+    .actions-encadre {
+        width: 100%;
+    }
+
+    .actions-encadre .bouton-vitrine {
+        flex: 1;
+    }
+}
+

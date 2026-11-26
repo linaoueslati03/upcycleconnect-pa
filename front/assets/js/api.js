@@ -46,6 +46,23 @@ function enregistrerConnexion(resultat) {
     }
 }
 
+// Page où revenir après la connexion ou l'inscription (ex. ?retour=/forum?sujet=12).
+// Seule une adresse de ce site est acceptée (un chemin qui commence par une seule « / »),
+// pour qu'un lien piégé ne puisse pas renvoyer vers un autre site.
+function adresseDeRetour() {
+    const retour = new URLSearchParams(window.location.search).get("retour") || "";
+    return /^\/(?![\/\\])/.test(retour) ? retour : "";
+}
+
+// Ajoute le paramètre « retour » de la page actuelle à une adresse (lien connexion ↔ inscription)
+function avecRetour(adresse) {
+    const retour = adresseDeRetour();
+    if (!retour) {
+        return adresse;
+    }
+    return adresse + (adresse.includes("?") ? "&" : "?") + "retour=" + encodeURIComponent(retour);
+}
+
 function pageMonCompte() {
     return roleConnecte() === "administrateur" ? "/admin/mon-compte" : "/espace/mon-compte";
 }
@@ -172,6 +189,7 @@ async function demarrerApp(options) {
     app.use(i18n);
     app.config.globalProperties.langueCourante = langueCourante;
     app.config.globalProperties.roleConnecte = roleConnecte;
+    app.config.globalProperties.avecRetour = avecRetour;
     if (typeof FenetreModale !== "undefined") {
         app.component("fenetre-modale", FenetreModale);
     }

@@ -17,7 +17,9 @@ $pages = [
     "formations.php"      => ["nav.formations", "book-svgrepo-com.svg", [SALARIE]],
     "projets.php"         => ["nav.mes_projets", "pencil-square-svgrepo-com.svg", [PARTICULIER, PROFESSIONNEL]],
     "conseils.php"        => ["nav.conseils", "news-svgrepo-com.svg", [PARTICULIER, SALARIE]],
-    "forums.php"          => ["nav.forums", "message-square-shield-svgrepo-com.svg", [PARTICULIER]],
+    // Le forum est une page publique (/forum) : l'entrée du menu y mène (voir forums.php)
+    "forums.php"          => ["nav.forums", "message-square-shield-svgrepo-com.svg", [PARTICULIER, PROFESSIONNEL, SALARIE]],
+    "moderation.php"      => ["nav.moderation", "validation-offres.svg", [SALARIE]],
     "score.php"           => ["nav.score", "news-svgrepo-com.svg", [PARTICULIER]],
     "contrats.php"        => ["nav.contrats", "news-svgrepo-com.svg", [PROFESSIONNEL]],
     "statistiques.php"    => ["nav.statistiques", "party-horn-svgrepo-com.svg", [PROFESSIONNEL]],

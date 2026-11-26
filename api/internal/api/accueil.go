@@ -6,13 +6,14 @@ import (
 	"time"
 )
 
-// Page d'accueil publique (front/index.php) : quelques chiffres, les dernières annonces en ligne
-// et les prochains rendez-vous publiés. Route ouverte à tous : aucune donnée personnelle
+// Page d'accueil publique (front/index.php) : quelques chiffres, les dernières annonces en ligne,
+// les prochains rendez-vous publiés et les dernières discussions publiques du forum. Route ouverte à tous : aucune donnée personnelle
 // (ni nom, ni e-mail, ni identifiant d'utilisateur) n'est renvoyée.
 
 const (
 	nombreAnnoncesAccueil   = 6
 	nombreRendezVousAccueil = 3
+	nombreSujetsAccueil     = 3
 )
 
 type ChiffresAccueil struct {
@@ -41,14 +42,25 @@ type RendezVousAccueil struct {
 	Lieu      *string   `json:"lieu"`
 }
 
+// Discussion publique du forum, sans son auteur
+type SujetAccueil struct {
+	ID             int       `json:"id"`
+	Titre          string    `json:"titre"`
+	Categorie      string    `json:"categorie"`
+	NbReponses     int       `json:"nb_reponses"`
+	DernierMessage time.Time `json:"dernier_message"`
+}
+
 type Accueil struct {
 	Chiffres   ChiffresAccueil     `json:"chiffres"`
 	Annonces   []AnnonceAccueil    `json:"annonces"`
 	RendezVous []RendezVousAccueil `json:"rendez_vous"`
+	Sujets     []SujetAccueil      `json:"sujets"`
 }
 
 func (s *Serveur) gererAccueil(w http.ResponseWriter, r *http.Request) {
-	accueil := Accueil{Annonces: make([]AnnonceAccueil, 0), RendezVous: make([]RendezVousAccueil, 0)}
+	accueil := Accueil{Annonces: make([]AnnonceAccueil, 0), RendezVous: make([]RendezVousAccueil, 0),
+		Sujets: make([]SujetAccueil, 0)}
 
 	// 1. Chiffres : membres actifs (particuliers et professionnels), objets récupérés en conteneur,
 	//    annonces en ligne et rendez-vous publiés à venir
@@ -132,6 +144,32 @@ func (s *Serveur) gererAccueil(w http.ResponseWriter, r *http.Request) {
 			rdv.Lieu = &lieu.String
 		}
 		accueil.RendezVous = append(accueil.RendezVous, rdv)
+	}
+
+	// 4. Dernières discussions publiques du forum (sujets validés ouverts à tous), les plus actives récemment d'abord
+	lignesSujets, err := s.db.Query(`
+		SELECT f.id, f.titre, c.code, GREATEST(COALESCE(st.nb, 0) - 1, 0), COALESCE(st.dernier, f.created_at)
+		FROM forum_sujets f
+		JOIN forum_categories c ON c.id = f.categorie_id
+		LEFT JOIN LATERAL (
+			SELECT COUNT(*) AS nb, MAX(m.created_at) AS dernier
+			FROM forum_messages m WHERE m.sujet_id = f.id AND m.statut = 'visible'
+		) st ON true
+		WHERE f.statut = 'valide' AND f.visibilite = 'public'
+		ORDER BY COALESCE(st.dernier, f.created_at) DESC, f.id DESC
+		LIMIT $1`, nombreSujetsAccueil)
+	if err != nil {
+		envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
+		return
+	}
+	defer lignesSujets.Close()
+	for lignesSujets.Next() {
+		var sujet SujetAccueil
+		if err := lignesSujets.Scan(&sujet.ID, &sujet.Titre, &sujet.Categorie, &sujet.NbReponses, &sujet.DernierMessage); err != nil {
+			envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
+			return
+		}
+		accueil.Sujets = append(accueil.Sujets, sujet)
 	}
 
 	envoyerJSON(w, http.StatusOK, accueil)

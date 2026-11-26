@@ -66,7 +66,7 @@
                 <button type="submit" class="button-submit" :disabled="envoi">{{ $t('inscription.creer') }}</button>
             </form>
 
-            <p class="lien-secondaire"><a href="connexion">{{ $t('inscription.deja_compte') }}</a></p>
+            <p class="lien-secondaire"><a :href="avecRetour('/connexion')">{{ $t('inscription.deja_compte') }}</a></p>
         </div>
 
     </div>
