@@ -7,8 +7,9 @@ import (
 )
 
 // Page d'accueil publique (front/index.php) : quelques chiffres, les dernières annonces en ligne,
-// les prochains rendez-vous publiés et les dernières discussions publiques du forum. Route ouverte à tous : aucune donnée personnelle
-// (ni nom, ni e-mail, ni identifiant d'utilisateur) n'est renvoyée.
+// les prochains rendez-vous publiés, les dernières discussions publiques du forum et les derniers projets partagés.
+// Route ouverte à tous : ni e-mail ni identifiant d'utilisateur ; seuls les projets partagés portent le nom public
+// de leur auteur (prénom et initiale), comme dans la galerie /projets.
 
 const (
 	nombreAnnoncesAccueil   = 6
@@ -56,6 +57,7 @@ type Accueil struct {
 	Annonces   []AnnonceAccueil    `json:"annonces"`
 	RendezVous []RendezVousAccueil `json:"rendez_vous"`
 	Sujets     []SujetAccueil      `json:"sujets"`
+	Projets    []ResumeProjet      `json:"projets"`
 }
 
 func (s *Serveur) gererAccueil(w http.ResponseWriter, r *http.Request) {
@@ -170,6 +172,13 @@ func (s *Serveur) gererAccueil(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		accueil.Sujets = append(accueil.Sujets, sujet)
+	}
+
+	// 5. Derniers projets partagés (bloc « Ils l'ont fait »)
+	accueil.Projets, err = s.derniersProjetsPartages()
+	if err != nil {
+		envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
+		return
 	}
 
 	envoyerJSON(w, http.StatusOK, accueil)

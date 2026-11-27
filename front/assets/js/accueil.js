@@ -74,6 +74,10 @@ demarrerApp({
             return new Date(valeur).toLocaleDateString(langueCourante(), { month: "short" });
         },
 
+        photoProjet(id) {
+            return `${API_BASE_URL}/projets/photos/${id}`;
+        },
+
         // Nombre de réponses d'une discussion du forum (« 1 réponse », « 3 réponses »)
         reponses(nombre) {
             return t("forums.compte_reponses", { n: nombre }, nombre);

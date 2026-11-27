@@ -4,41 +4,221 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
+
+// Projets d'upcycling (sujet : « documenter les étapes de transformation des objets et partager leurs créations
+// avec la communauté » ; professionnels : « gestion, suivi et mise en avant des projets »).
+//
+// Un particulier ou un professionnel crée un projet, y ajoute des étapes (avant, pendant, après) avec jusqu'à
+// 3 photos chacune, et peut le partager : il apparaît alors tout de suite dans la galerie publique /projets
+// (le sujet ne demande pas de validation pour les projets, contrairement aux annonces).
+// Mise en avant : une campagne publicitaire active qui cible le projet (Contrats & facturation des pros).
+// Les photos sont stockées dans la base (table photos_projet) et servies par GET /api/projets/photos/{id}.
+
+const (
+	photosParEtape   = 3
+	taillePhotoMax   = 5 << 20 // 5 Mo par photo (le navigateur les réduit avant l'envoi)
+	projetsParPage   = 12
+	titreProjetMax   = 150
+	titreEtapeMax    = 120
+	texteProjetMax   = 5000
+	projetsAccueil   = 4
+	momentParDefaut  = "pendant"
+	nomAuteurProjet  = `u.prenom || ' ' || LEFT(u.nom, 1) || '.'`
+	campagneActiveSQ = `EXISTS (SELECT 1 FROM campagnes_publicitaires c
+		WHERE c.cible_type = 'projet' AND c.cible_id = p.id AND c.statut = 'active')`
+)
+
+var (
+	momentsEtape       = map[string]bool{"avant": true, "pendant": true, "apres": true}
+	typesPhotoAcceptes = map[string]bool{"image/jpeg": true, "image/png": true, "image/webp": true}
+)
+
+// Un projet tel qu'il apparaît dans une liste (galerie, mes projets, accueil)
+type ResumeProjet struct {
+	ID            int       `json:"id"`
+	Titre         string    `json:"titre"`
+	Description   string    `json:"description"`
+	PartagePublic bool      `json:"partage_public"`
+	DateCreation  time.Time `json:"date_creation"`
+	NbVues        int       `json:"nb_vues"`
+	Materiau      *string   `json:"materiau"`
+	Auteur        string    `json:"auteur"`
+	RoleAuteur    string    `json:"role_auteur"`
+	Mien          bool      `json:"mien"`
+	NbEtapes      int       `json:"nb_etapes"`
+	PhotoAvant    *int      `json:"photo_avant"`
+	PhotoApres    *int      `json:"photo_apres"`
+	MisEnAvant    bool      `json:"mis_en_avant"`
+	auteurID      int
+}
 
 type EtapeProjet struct {
 	ID          int       `json:"id"`
-	ProjetID    int       `json:"projet_id"`
+	Titre       string    `json:"titre"`
 	Description string    `json:"description"`
-	PhotoURL    *string   `json:"photo_url"`
+	Moment      string    `json:"moment"` // la frise est triée par moment (avant, pendant, après), puis dans l'ordre d'ajout
 	Ordre       int       `json:"ordre"`
 	Date        time.Time `json:"date"`
+	Photos      []int     `json:"photos"`
 }
 
-type Projet struct {
-	ID            int           `json:"id"`
-	UtilisateurID int           `json:"utilisateur_id"`
-	Titre         string        `json:"titre"`
-	Description   string        `json:"description"`
-	PartagePublic bool          `json:"partage_public"`
-	Sponsorise    bool          `json:"sponsorise"`
-	DateCreation  time.Time     `json:"date_creation"`
-	Etapes        []EtapeProjet `json:"etapes,omitempty"`
+type DetailProjet struct {
+	ResumeProjet
+	MembreDepuis    time.Time     `json:"membre_depuis"`
+	NbProjetsAuteur int           `json:"nb_projets_auteur"`
+	Etapes          []EtapeProjet `json:"etapes"`
+}
+
+type ListeProjets struct {
+	Projets []ResumeProjet `json:"projets"`
+	Total   int            `json:"total"`
+	Page    int            `json:"page"`
+	ParPage int            `json:"par_page"`
 }
 
 type ProjetEntree struct {
 	Titre         string `json:"titre"`
 	Description   string `json:"description"`
 	PartagePublic bool   `json:"partage_public"`
+	Materiau      string `json:"materiau"`
 }
 
-type EtapeEntree struct {
-	Description string  `json:"description"`
-	PhotoURL    *string `json:"photo_url"`
-	Ordre       int     `json:"ordre"`
+// Projets avec leur auteur, leur matériau, leur nombre d'étapes, la photo « avant » (première photo d'une étape
+// « avant », sinon la toute première) et la photo « après » (dernière photo d'une étape « après », sinon la dernière).
+const requeteProjets = `
+	SELECT p.id, p.titre, p.description, p.partage_public, p.date_creation, p.nb_vues, p.utilisateur_id,
+	       m.code, ` + nomAuteurProjet + `, r.code,
+	       (SELECT COUNT(*) FROM etapes_projet e WHERE e.projet_id = p.id),
+	       (SELECT ph.id FROM photos_projet ph JOIN etapes_projet e ON e.id = ph.etape_id WHERE e.projet_id = p.id
+	         ORDER BY (e.moment = 'avant') DESC, e.ordre, e.id, ph.id LIMIT 1),
+	       (SELECT ph.id FROM photos_projet ph JOIN etapes_projet e ON e.id = ph.etape_id WHERE e.projet_id = p.id
+	         ORDER BY (e.moment = 'apres') DESC, e.ordre DESC, e.id DESC, ph.id DESC LIMIT 1),
+	       ` + campagneActiveSQ + `,
+	       COUNT(*) OVER ()
+	FROM projets_upcycling p
+	JOIN utilisateurs u ON u.id = p.utilisateur_id
+	JOIN roles r ON r.id = u.role_id
+	LEFT JOIN categories_materiaux m ON m.id = p.materiau_id`
+
+func scannerResumeProjet(ligne interface{ Scan(...any) error }, lecteurID int) (ResumeProjet, int, error) {
+	var p ResumeProjet
+	var materiau sql.NullString
+	var avant, apres sql.NullInt64
+	var total int
+	err := ligne.Scan(&p.ID, &p.Titre, &p.Description, &p.PartagePublic, &p.DateCreation, &p.NbVues, &p.auteurID,
+		&materiau, &p.Auteur, &p.RoleAuteur, &p.NbEtapes, &avant, &apres, &p.MisEnAvant, &total)
+	if materiau.Valid {
+		p.Materiau = &materiau.String
+	}
+	p.PhotoAvant = entierOuNil(avant)
+	p.PhotoApres = entierOuNil(apres)
+	p.Mien = lecteurID != 0 && p.auteurID == lecteurID
+	return p, total, err
+}
+
+func (s *Serveur) listerProjets(condition string, parametres []any, suite string, lecteurID int) ([]ResumeProjet, int, error) {
+	lignes, err := s.db.Query(requeteProjets+" WHERE "+condition+" "+suite, parametres...)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer lignes.Close()
+	projets := make([]ResumeProjet, 0)
+	total := 0
+	for lignes.Next() {
+		p, n, err := scannerResumeProjet(lignes, lecteurID)
+		if err != nil {
+			return nil, 0, err
+		}
+		total = n
+		projets = append(projets, p)
+	}
+	return projets, total, lignes.Err()
+}
+
+// Identifiant d'un matériau à partir de son code ; "" = aucun matériau.
+func (s *Serveur) materiauDuCode(code string) (*int, error) {
+	if code == "" {
+		return nil, nil
+	}
+	var id int
+	err := s.db.QueryRow("SELECT id FROM categories_materiaux WHERE code = $1", code).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, errMateriauInvalide
+	}
+	return &id, err
+}
+
+var errMateriauInvalide = errors.New("matériau invalide")
+
+func lireProjetEntree(w http.ResponseWriter, r *http.Request) (ProjetEntree, bool) {
+	var entree ProjetEntree
+	if err := json.NewDecoder(r.Body).Decode(&entree); err != nil {
+		envoyerErreur(w, http.StatusBadRequest, "corps de requête JSON invalide")
+		return entree, false
+	}
+	entree.Titre = strings.TrimSpace(entree.Titre)
+	entree.Description = strings.TrimSpace(entree.Description)
+	if entree.Titre == "" || utf8.RuneCountInString(entree.Titre) > titreProjetMax ||
+		utf8.RuneCountInString(entree.Description) > texteProjetMax {
+		envoyerErreur(w, http.StatusBadRequest,
+			fmt.Sprintf("titre obligatoire (%d caractères au plus), description de %d caractères au plus", titreProjetMax, texteProjetMax))
+		return entree, false
+	}
+	return entree, true
+}
+
+// GET /api/projets?materiau=&q=&page= : galerie publique des projets partagés, ouverte à tous.
+// Les projets mis en avant (campagne active) passent en premier.
+func (s *Serveur) gererGalerieProjets(w http.ResponseWriter, r *http.Request) {
+	lecteurID, _ := s.roleConnecte(r)
+	page, err := strconv.Atoi(r.URL.Query().Get("page"))
+	if err != nil || page < 1 {
+		page = 1
+	}
+	recherche := echappementLike.Replace(strings.TrimSpace(r.URL.Query().Get("q")))
+	materiau := r.URL.Query().Get("materiau")
+
+	projets, total, err := s.listerProjets(
+		`p.partage_public AND ($1 = '' OR m.code = $1)
+		 AND ($2 = '' OR p.titre ILIKE '%' || $2 || '%' OR p.description ILIKE '%' || $2 || '%')`,
+		[]any{materiau, recherche, projetsParPage, (page - 1) * projetsParPage},
+		"ORDER BY "+campagneActiveSQ+" DESC, p.date_creation DESC, p.id DESC LIMIT $3 OFFSET $4", lecteurID)
+	if err != nil {
+		envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
+		return
+	}
+	envoyerJSON(w, http.StatusOK, ListeProjets{Projets: projets, Total: total, Page: page, ParPage: projetsParPage})
+}
+
+// GET /api/moi/projets : mes projets, partagés ou non
+func (s *Serveur) gererMesProjets(w http.ResponseWriter, r *http.Request) {
+	utilisateurID, err := s.utilisateurConnecte(r)
+	if err != nil {
+		envoyerErreur(w, http.StatusUnauthorized, "non authentifié")
+		return
+	}
+	projets, _, err := s.listerProjets("p.utilisateur_id = $1", []any{utilisateurID},
+		"ORDER BY p.date_creation DESC, p.id DESC", utilisateurID)
+	if err != nil {
+		envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
+		return
+	}
+	envoyerJSON(w, http.StatusOK, projets)
+}
+
+// Derniers projets partagés, pour l'accueil (bloc « Ils l'ont fait »)
+func (s *Serveur) derniersProjetsPartages() ([]ResumeProjet, error) {
+	projets, _, err := s.listerProjets("p.partage_public", nil,
+		fmt.Sprintf("ORDER BY p.date_creation DESC, p.id DESC LIMIT %d", projetsAccueil), 0)
+	return projets, err
 }
 
 func (s *Serveur) gererCreationProjet(w http.ResponseWriter, r *http.Request) {
@@ -46,116 +226,108 @@ func (s *Serveur) gererCreationProjet(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-
-	var entree ProjetEntree
-	if err := json.NewDecoder(r.Body).Decode(&entree); err != nil {
-		envoyerErreur(w, http.StatusBadRequest, "corps de requête JSON invalide")
+	entree, ok := lireProjetEntree(w, r)
+	if !ok {
 		return
 	}
-	if strings.TrimSpace(entree.Titre) == "" {
-		envoyerErreur(w, http.StatusBadRequest, "titre obligatoire")
+	materiauID, err := s.materiauDuCode(entree.Materiau)
+	if errors.Is(err, errMateriauInvalide) {
+		envoyerErreur(w, http.StatusBadRequest, err.Error())
 		return
 	}
-
-	var p Projet
-	err := s.db.QueryRow(`
-		INSERT INTO projets_upcycling (utilisateur_id, titre, description, partage_public)
-		VALUES ($1, $2, $3, $4)
-		RETURNING id, utilisateur_id, titre, description, partage_public, sponsorise, date_creation`,
-		utilisateurID, entree.Titre, entree.Description, entree.PartagePublic,
-	).Scan(&p.ID, &p.UtilisateurID, &p.Titre, &p.Description, &p.PartagePublic, &p.Sponsorise, &p.DateCreation)
-
 	if err != nil {
 		envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
 		return
 	}
 
-	envoyerJSON(w, http.StatusCreated, p)
-}
-
-func (s *Serveur) gererMesProjets(w http.ResponseWriter, r *http.Request) {
-	utilisateurID, err := s.utilisateurConnecte(r)
-	if err != nil {
-		envoyerErreur(w, http.StatusUnauthorized, "non authentifié")
-		return
-	}
-
-	lignes, err := s.db.Query(`
-		SELECT id, utilisateur_id, titre, description, partage_public, sponsorise, date_creation
-		FROM projets_upcycling WHERE utilisateur_id = $1 ORDER BY date_creation DESC`, utilisateurID)
-	if err != nil {
+	var id int
+	if err := s.db.QueryRow(`
+		INSERT INTO projets_upcycling (utilisateur_id, titre, description, partage_public, materiau_id)
+		VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+		utilisateurID, entree.Titre, entree.Description, entree.PartagePublic, materiauID,
+	).Scan(&id); err != nil {
 		envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
 		return
 	}
-	defer lignes.Close()
-
-	projets := make([]Projet, 0)
-	for lignes.Next() {
-		var p Projet
-		if err := lignes.Scan(&p.ID, &p.UtilisateurID, &p.Titre, &p.Description, &p.PartagePublic, &p.Sponsorise, &p.DateCreation); err != nil {
-			envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
-			return
-		}
-		projets = append(projets, p)
-	}
-
-	envoyerJSON(w, http.StatusOK, projets)
+	s.repondreProjet(w, http.StatusCreated, id, utilisateurID)
 }
 
+func (s *Serveur) repondreProjet(w http.ResponseWriter, code, projetID, lecteurID int) {
+	projets, _, err := s.listerProjets("p.id = $1", []any{projetID}, "", lecteurID)
+	if err != nil || len(projets) == 0 {
+		envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
+		return
+	}
+	envoyerJSON(w, code, projets[0])
+}
+
+// GET /api/projets/{id} : un projet partagé est lisible par tous ; un projet privé, par son auteur (et l'admin).
+// Chaque ouverture par quelqu'un d'autre que l'auteur compte une vue.
 func (s *Serveur) gererDetailProjet(w http.ResponseWriter, r *http.Request) {
 	id, err := idDepuisChemin(r)
 	if err != nil {
 		envoyerErreur(w, http.StatusBadRequest, "identifiant invalide")
 		return
 	}
+	lecteurID, role := s.roleConnecte(r)
 
-	var p Projet
-	err = s.db.QueryRow(`
-		SELECT id, utilisateur_id, titre, description, partage_public, sponsorise, date_creation
-		FROM projets_upcycling WHERE id = $1`, id,
-	).Scan(&p.ID, &p.UtilisateurID, &p.Titre, &p.Description, &p.PartagePublic, &p.Sponsorise, &p.DateCreation)
-
-	if errors.Is(err, sql.ErrNoRows) {
-		envoyerErreur(w, http.StatusNotFound, "projet introuvable")
-		return
-	}
+	projets, _, err := s.listerProjets("p.id = $1", []any{id}, "", lecteurID)
 	if err != nil {
 		envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
 		return
 	}
+	if len(projets) == 0 || (!projets[0].PartagePublic && !projets[0].Mien && role != roleAdministrateur) {
+		envoyerErreur(w, http.StatusNotFound, "projet introuvable")
+		return
+	}
+	detail := DetailProjet{ResumeProjet: projets[0], Etapes: make([]EtapeProjet, 0)}
 
-	if !p.PartagePublic {
-		utilisateurID, role := s.roleConnecte(r)
-		if utilisateurID != p.UtilisateurID && role != roleAdministrateur {
-			envoyerErreur(w, http.StatusForbidden, "ce projet n'est pas public")
+	if !detail.Mien {
+		if _, err := s.db.Exec("UPDATE projets_upcycling SET nb_vues = nb_vues + 1 WHERE id = $1", id); err != nil {
+			envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
 			return
 		}
+		detail.NbVues++
+	}
+
+	if err := s.db.QueryRow(`
+		SELECT u.date_creation, (SELECT COUNT(*) FROM projets_upcycling pp WHERE pp.utilisateur_id = u.id AND pp.partage_public)
+		FROM utilisateurs u WHERE u.id = $1`, detail.auteurID).Scan(&detail.MembreDepuis, &detail.NbProjetsAuteur); err != nil {
+		envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
+		return
 	}
 
 	lignes, err := s.db.Query(`
-		SELECT id, projet_id, description, photo_url, ordre, date
-		FROM etapes_projet WHERE projet_id = $1 ORDER BY ordre ASC`, id)
+		SELECT e.id, e.titre, e.description, e.moment, e.ordre, e.date,
+		       COALESCE((SELECT array_to_string(array_agg(ph.id ORDER BY ph.id), ',') FROM photos_projet ph WHERE ph.etape_id = e.id), '')
+		FROM etapes_projet e WHERE e.projet_id = $1
+		ORDER BY CASE e.moment WHEN 'avant' THEN 0 WHEN 'pendant' THEN 1 ELSE 2 END, e.ordre, e.id`, id)
 	if err != nil {
 		envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
 		return
 	}
 	defer lignes.Close()
-
-	p.Etapes = make([]EtapeProjet, 0)
 	for lignes.Next() {
 		var e EtapeProjet
-		var photoURL sql.NullString
-		if err := lignes.Scan(&e.ID, &e.ProjetID, &e.Description, &photoURL, &e.Ordre, &e.Date); err != nil {
+		var photos string
+		if err := lignes.Scan(&e.ID, &e.Titre, &e.Description, &e.Moment, &e.Ordre, &e.Date, &photos); err != nil {
 			envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
 			return
 		}
-		if photoURL.Valid {
-			e.PhotoURL = &photoURL.String
+		e.Photos = make([]int, 0, photosParEtape)
+		for _, morceau := range strings.Split(photos, ",") {
+			if n, err := strconv.Atoi(morceau); err == nil {
+				e.Photos = append(e.Photos, n)
+			}
 		}
-		p.Etapes = append(p.Etapes, e)
+		detail.Etapes = append(detail.Etapes, e)
+	}
+	if err := lignes.Err(); err != nil {
+		envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
+		return
 	}
 
-	envoyerJSON(w, http.StatusOK, p)
+	envoyerJSON(w, http.StatusOK, detail)
 }
 
 func (s *Serveur) verifierProprietaireProjet(w http.ResponseWriter, r *http.Request, projetID int) (int, bool) {
@@ -189,34 +361,31 @@ func (s *Serveur) gererModificationProjet(w http.ResponseWriter, r *http.Request
 		envoyerErreur(w, http.StatusBadRequest, "identifiant invalide")
 		return
 	}
-
-	if _, ok := s.verifierProprietaireProjet(w, r, id); !ok {
+	utilisateurID, ok := s.verifierProprietaireProjet(w, r, id)
+	if !ok {
 		return
 	}
-
-	var entree ProjetEntree
-	if err := json.NewDecoder(r.Body).Decode(&entree); err != nil {
-		envoyerErreur(w, http.StatusBadRequest, "corps de requête JSON invalide")
+	entree, ok := lireProjetEntree(w, r)
+	if !ok {
 		return
 	}
-	if strings.TrimSpace(entree.Titre) == "" {
-		envoyerErreur(w, http.StatusBadRequest, "titre obligatoire")
+	materiauID, err := s.materiauDuCode(entree.Materiau)
+	if errors.Is(err, errMateriauInvalide) {
+		envoyerErreur(w, http.StatusBadRequest, err.Error())
 		return
 	}
-
-	var p Projet
-	err = s.db.QueryRow(`
-		UPDATE projets_upcycling SET titre = $1, description = $2, partage_public = $3
-		WHERE id = $4
-		RETURNING id, utilisateur_id, titre, description, partage_public, sponsorise, date_creation`,
-		entree.Titre, entree.Description, entree.PartagePublic, id,
-	).Scan(&p.ID, &p.UtilisateurID, &p.Titre, &p.Description, &p.PartagePublic, &p.Sponsorise, &p.DateCreation)
 	if err != nil {
 		envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
 		return
 	}
 
-	envoyerJSON(w, http.StatusOK, p)
+	if _, err := s.db.Exec(`
+		UPDATE projets_upcycling SET titre = $1, description = $2, partage_public = $3, materiau_id = $4 WHERE id = $5`,
+		entree.Titre, entree.Description, entree.PartagePublic, materiauID, id); err != nil {
+		envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
+		return
+	}
+	s.repondreProjet(w, http.StatusOK, id, utilisateurID)
 }
 
 func (s *Serveur) gererSuppressionProjet(w http.ResponseWriter, r *http.Request) {
@@ -237,42 +406,185 @@ func (s *Serveur) gererSuppressionProjet(w http.ResponseWriter, r *http.Request)
 	envoyerJSON(w, http.StatusOK, map[string]string{"message": "projet supprimé"})
 }
 
+// Type réel d'une photo, d'après son contenu (et non d'après ce que le navigateur annonce) ; "" si refusée.
+func typePhoto(contenu []byte) string {
+	if typ := http.DetectContentType(contenu); typesPhotoAcceptes[typ] {
+		return typ
+	}
+	return ""
+}
+
+// POST /api/projets/{id}/etapes : formulaire multipart avec titre, description, moment (avant, pendant, après)
+// et jusqu'à 3 fichiers « photos » (JPG, PNG ou WebP de 5 Mo au plus chacun).
 func (s *Serveur) gererCreationEtape(w http.ResponseWriter, r *http.Request) {
 	projetID, err := idDepuisChemin(r)
 	if err != nil {
 		envoyerErreur(w, http.StatusBadRequest, "identifiant invalide")
 		return
 	}
-
 	if _, ok := s.verifierProprietaireProjet(w, r, projetID); !ok {
 		return
 	}
 
-	var entree EtapeEntree
-	if err := json.NewDecoder(r.Body).Decode(&entree); err != nil {
-		envoyerErreur(w, http.StatusBadRequest, "corps de requête JSON invalide")
+	r.Body = http.MaxBytesReader(w, r.Body, photosParEtape*taillePhotoMax+(1<<20))
+	if err := r.ParseMultipartForm(1 << 20); err != nil {
+		envoyerErreur(w, http.StatusBadRequest, "formulaire invalide ou photos trop lourdes (5 Mo au plus par photo)")
 		return
 	}
-	if strings.TrimSpace(entree.Description) == "" {
-		envoyerErreur(w, http.StatusBadRequest, "description obligatoire")
+	defer r.MultipartForm.RemoveAll()
+
+	titre := strings.TrimSpace(r.FormValue("titre"))
+	description := strings.TrimSpace(r.FormValue("description"))
+	moment := r.FormValue("moment")
+	if moment == "" {
+		moment = momentParDefaut
+	}
+	if titre == "" || utf8.RuneCountInString(titre) > titreEtapeMax || utf8.RuneCountInString(description) > texteProjetMax {
+		envoyerErreur(w, http.StatusBadRequest, fmt.Sprintf("titre obligatoire (%d caractères au plus)", titreEtapeMax))
+		return
+	}
+	if !momentsEtape[moment] {
+		envoyerErreur(w, http.StatusBadRequest, "moment invalide (avant, pendant ou apres)")
 		return
 	}
 
-	var e EtapeProjet
-	var photoURL sql.NullString
-	err = s.db.QueryRow(`
-		INSERT INTO etapes_projet (projet_id, description, photo_url, ordre)
-		VALUES ($1, $2, $3, $4)
-		RETURNING id, projet_id, description, photo_url, ordre, date`,
-		projetID, entree.Description, entree.PhotoURL, entree.Ordre,
-	).Scan(&e.ID, &e.ProjetID, &e.Description, &photoURL, &e.Ordre, &e.Date)
+	fichiers := r.MultipartForm.File["photos"]
+	if len(fichiers) > photosParEtape {
+		envoyerErreur(w, http.StatusBadRequest, fmt.Sprintf("%d photos au plus par étape", photosParEtape))
+		return
+	}
+	type photo struct {
+		typ     string
+		contenu []byte
+	}
+	photos := make([]photo, 0, len(fichiers))
+	for _, f := range fichiers {
+		fichier, err := f.Open()
+		if err != nil {
+			envoyerErreur(w, http.StatusBadRequest, "photo illisible")
+			return
+		}
+		contenu, err := io.ReadAll(io.LimitReader(fichier, taillePhotoMax+1))
+		fichier.Close()
+		if err != nil {
+			envoyerErreur(w, http.StatusBadRequest, "photo illisible")
+			return
+		}
+		if len(contenu) > taillePhotoMax {
+			envoyerErreur(w, http.StatusBadRequest, "photo trop lourde (5 Mo au plus)")
+			return
+		}
+		typ := typePhoto(contenu)
+		if typ == "" {
+			envoyerErreur(w, http.StatusBadRequest, "format de photo refusé (JPG, PNG ou WebP)")
+			return
+		}
+		photos = append(photos, photo{typ, contenu})
+	}
+
+	tx, err := s.db.Begin()
 	if err != nil {
 		envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
 		return
 	}
-	if photoURL.Valid {
-		e.PhotoURL = &photoURL.String
+	defer tx.Rollback()
+
+	var e EtapeProjet
+	if err := tx.QueryRow(`
+		INSERT INTO etapes_projet (projet_id, titre, description, moment, ordre)
+		VALUES ($1, $2, $3, $4, (SELECT COALESCE(MAX(ordre), 0) + 1 FROM etapes_projet WHERE projet_id = $1))
+		RETURNING id, titre, description, moment, ordre, date`,
+		projetID, titre, description, moment,
+	).Scan(&e.ID, &e.Titre, &e.Description, &e.Moment, &e.Ordre, &e.Date); err != nil {
+		envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
+		return
+	}
+	e.Photos = make([]int, 0, len(photos))
+	for _, p := range photos {
+		var id int
+		if err := tx.QueryRow(
+			"INSERT INTO photos_projet (etape_id, type_mime, contenu, taille) VALUES ($1, $2, $3, $4) RETURNING id",
+			e.ID, p.typ, p.contenu, len(p.contenu),
+		).Scan(&id); err != nil {
+			envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
+			return
+		}
+		e.Photos = append(e.Photos, id)
+	}
+	if err := tx.Commit(); err != nil {
+		envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
+		return
 	}
 
 	envoyerJSON(w, http.StatusCreated, e)
+}
+
+// DELETE /api/projets/{id}/etapes/{etape} : supprime une étape et ses photos
+func (s *Serveur) gererSuppressionEtape(w http.ResponseWriter, r *http.Request) {
+	projetID, err := idDepuisChemin(r)
+	if err != nil {
+		envoyerErreur(w, http.StatusBadRequest, "identifiant invalide")
+		return
+	}
+	etapeID, err := strconv.Atoi(r.PathValue("etape"))
+	if err != nil {
+		envoyerErreur(w, http.StatusBadRequest, "identifiant d'étape invalide")
+		return
+	}
+	if _, ok := s.verifierProprietaireProjet(w, r, projetID); !ok {
+		return
+	}
+	resultat, err := s.db.Exec("DELETE FROM etapes_projet WHERE id = $1 AND projet_id = $2", etapeID, projetID)
+	if err != nil {
+		envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
+		return
+	}
+	if n, _ := resultat.RowsAffected(); n == 0 {
+		envoyerErreur(w, http.StatusNotFound, "étape introuvable")
+		return
+	}
+	envoyerJSON(w, http.StatusOK, map[string]string{"message": "étape supprimée"})
+}
+
+// GET /api/projets/photos/{id} : la photo d'un projet partagé est publique ; celle d'un projet privé n'est
+// envoyée qu'à son auteur (et à l'admin), qui la charge avec son jeton.
+func (s *Serveur) gererPhotoProjet(w http.ResponseWriter, r *http.Request) {
+	id, err := idDepuisChemin(r)
+	if err != nil {
+		envoyerErreur(w, http.StatusBadRequest, "identifiant invalide")
+		return
+	}
+	var typ string
+	var contenu []byte
+	var partage bool
+	var auteurID int
+	err = s.db.QueryRow(`
+		SELECT ph.type_mime, ph.contenu, p.partage_public, p.utilisateur_id
+		FROM photos_projet ph
+		JOIN etapes_projet e ON e.id = ph.etape_id
+		JOIN projets_upcycling p ON p.id = e.projet_id
+		WHERE ph.id = $1`, id).Scan(&typ, &contenu, &partage, &auteurID)
+	if errors.Is(err, sql.ErrNoRows) {
+		envoyerErreur(w, http.StatusNotFound, "photo introuvable")
+		return
+	}
+	if err != nil {
+		envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
+		return
+	}
+	cache := "public, max-age=3600"
+	if !partage {
+		lecteurID, role := s.roleConnecte(r)
+		if lecteurID != auteurID && role != roleAdministrateur {
+			envoyerErreur(w, http.StatusNotFound, "photo introuvable")
+			return
+		}
+		cache = "private, max-age=3600"
+	}
+	w.Header().Set("Content-Type", typ)
+	w.Header().Set("Content-Length", strconv.Itoa(len(contenu)))
+	w.Header().Set("Cache-Control", cache)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(http.StatusOK)
+	w.Write(contenu)
 }

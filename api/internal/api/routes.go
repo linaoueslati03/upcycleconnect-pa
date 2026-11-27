@@ -86,12 +86,15 @@ func (s *Serveur) Routes() http.Handler {
 	mux.HandleFunc("GET /api/score/bareme", s.gererBaremeScore)
 	mux.HandleFunc("GET /api/moi/planning", s.gererMonPlanning)
 
+	mux.HandleFunc("GET /api/projets", s.gererGalerieProjets)
 	mux.HandleFunc("POST /api/projets", s.gererCreationProjet)
+	mux.HandleFunc("GET /api/projets/photos/{id}", s.gererPhotoProjet)
 	mux.HandleFunc("GET /api/moi/projets", s.gererMesProjets)
 	mux.HandleFunc("GET /api/projets/{id}", s.gererDetailProjet)
 	mux.HandleFunc("PUT /api/projets/{id}", s.gererModificationProjet)
 	mux.HandleFunc("DELETE /api/projets/{id}", s.gererSuppressionProjet)
 	mux.HandleFunc("POST /api/projets/{id}/etapes", s.gererCreationEtape)
+	mux.HandleFunc("DELETE /api/projets/{id}/etapes/{etape}", s.gererSuppressionEtape)
 
 	mux.HandleFunc("GET /api/forums/categories", s.gererIndexForum)
 	mux.HandleFunc("GET /api/forums/sujets", s.gererListeSujetsForum)

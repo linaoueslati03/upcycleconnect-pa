@@ -1108,6 +1108,36 @@
         "vous": "By you",
         "vous_meme": "You"
     },
+    "galerie": {
+        "aucun": "No shared project yet.",
+        "aucun_resultat": "No project matches your search.",
+        "auteur": "Author",
+        "compte_etapes": "No steps | {n} step | {n} steps",
+        "compte_projets": "No shared projects | {n} shared project | {n} shared projects",
+        "compte_vues": "No views | {n} view | {n} views",
+        "copier_lien": "Copy link",
+        "discuter": {
+            "bouton": "Discuss on the forum",
+            "texte": "Ask the author and the community your questions on the forum.",
+            "titre": "Want to talk about it?"
+        },
+        "erreur_chargement": "Projects could not be loaded.",
+        "filtrer": "Filter by material",
+        "introuvable": "This project does not exist or is no longer shared.",
+        "invitation": {
+            "texte": "Create a free account to document your projects step by step and share them with the community.",
+            "titre": "Do you transform objects too?"
+        },
+        "lien_copie": "Link copied",
+        "mes_projets": "My projects",
+        "modifier_mon_projet": "Edit my project",
+        "pages": "Project pages",
+        "publie_le": "Published on {date}",
+        "rechercher": "Search a project…",
+        "sous_titre": "Before, after, and every step in between: upcycling projects shared by our members.",
+        "titre": "Community creations",
+        "titre_page": "Projects"
+    },
     "inscription": {
         "compte_cree_espace_indisponible": "Your account has been created. The professional area will be available soon.",
         "confirmer_mot_de_passe": "Confirm password",
@@ -1221,21 +1251,52 @@
         "ajouter_etape": "Add step",
         "aucun": "You don't have any project yet.",
         "aucune_etape": "No step documented.",
+        "aucune_etape_aide": "No steps yet. Start with a “before” photo of the salvaged object.",
+        "ce_que_vous_avez_fait": "What you did",
         "confirmer_suppression": "Delete this project and its steps?",
-        "cree_le": "Created on {date}",
+        "confirmer_suppression_etape": "Delete this step and its photos?",
         "creer": "Create project",
+        "creer_premier": "Create my first project",
+        "envoi_en_cours": "Uploading…",
         "erreur_chargement": "Error while loading your projects",
+        "etape_n": "Step {n}",
         "etapes": "Transformation steps",
-        "lien_photo": "Link to a photo (optional)",
+        "format_refuse": "Only JPG, PNG or WebP photos are accepted.",
+        "formats_photos": "JPG, PNG or WebP · {max} photos at most · automatically resized",
+        "glisser_photos": "Drop your photos here or click to choose them",
+        "intro": "Document your transformations step by step, with photos, then share them with the community.",
+        "materiau": "Main material",
+        "materiau_aucun": "Not specified",
+        "message_partage": "Your project is now visible in the public gallery.",
+        "message_prive": "Your project is no longer visible in the public gallery.",
+        "mettre_en_avant": "Feature it",
+        "mis_en_avant": "Featured",
+        "modifier": "Edit project",
+        "moment": "Stage",
+        "moments": {
+            "apres": "After",
+            "avant": "Before",
+            "pendant": "During"
+        },
         "ne_plus_partager": "Stop sharing",
+        "note_prive": "This project is private: only you can see it. Share it to show it in the public gallery.",
         "nouveau": "New project",
-        "nouvelle_etape": "New step",
         "partage": "Shared",
+        "partage_texte": "In the public gallery, visible to everyone",
         "partager": "Share with the community",
-        "photo": "photo",
+        "photo_illisible": "A photo could not be read.",
+        "photos": "Photos",
         "prive": "Private",
+        "prive_texte": "Visible only to you",
+        "qui_voit": "Who can see this project?",
+        "retirer_photo": "Remove photo",
         "supprimer": "Delete project",
-        "titre": "My upcycling projects"
+        "supprimer_etape": "Delete step",
+        "titre": "My upcycling projects",
+        "titre_etape_exemple": "E.g.: sanding and dismantling",
+        "trop_de_photos": "{max} photos at most per step.",
+        "voir_galerie": "See the public gallery",
+        "voir_page_publique": "See the public page"
     },
     "role": {
         "1": "Individual",
@@ -1607,6 +1668,7 @@
             "concept": "The concept",
             "forum": "Forum",
             "pour_qui": "Who is it for?",
+            "projets": "Projects",
             "rejoindre": "Join us",
             "sections": "Page sections"
         },
@@ -1635,6 +1697,11 @@
                 "titre": "Professionals and craftspeople"
             },
             "titre": "Who is it for?"
+        },
+        "projets": {
+            "sous_titre": "The latest creations shared by the community.",
+            "titre": "They did it",
+            "voir_tout": "See all creations"
         },
         "rejoindre": {
             "bouton": "Create my account",

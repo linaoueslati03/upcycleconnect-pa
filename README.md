@@ -141,6 +141,15 @@ INSERT INTO langues (code, libelle) VALUES ('es', 'Español');
 
 Une clé absente d'une langue s'affiche en français (`fallbackLocale`).
 
+## Projets d'upcycling
+
+Le sujet demande de « documenter les étapes de transformation des objets et partager leurs créations avec la communauté » (et, pour les professionnels, la « mise en avant des projets »).
+- **Mes projets** (`/espace/projets`, particuliers et professionnels) : créer un projet (titre, description, matériau principal), ajouter des étapes (avant, pendant, après) avec jusqu'à 3 photos chacune, partager le projet ou le garder privé. Les photos sont réduites dans le navigateur (1 600 px au plus, en JPEG, sans les informations cachées comme la position GPS) puis envoyées en `multipart/form-data` à `POST /api/projets/{id}/etapes`.
+- **Galerie publique** (`/projets`, `front/projets.php`, `assets/js/galerie-projets.js`) : les projets partagés, visibles par tous dès leur partage (le sujet ne demande pas de validation pour les projets), filtre par matériau, recherche, et une page par projet (`/projets?projet=12`) avec l'avant / après, la frise des étapes, l'auteur, « Discuter sur le forum » (catégorie Projets & réalisations, titre proposé) et « Copier le lien ». L'accueil montre les 4 derniers dans « Ils l'ont fait ».
+- **Mise en avant** : une campagne publicitaire active qui cible le projet (Contrats & facturation des professionnels) ; le projet passe alors en tête de la galerie, en grand.
+- **Photos** : stockées dans la base (table `photos_projet`, migration 031), comme les PDF. Le serveur vérifie le vrai format d'après le contenu (JPG, PNG ou WebP, 5 Mo au plus, 3 par étape). `GET /api/projets/photos/{id}` : publique pour un projet partagé, réservée à l'auteur sinon.
+- L'en-tête des pages publiques secondaires (forum, projets) est commun : `front/inclus/bandeau-public.php` et `assets/css/pages-publiques.css`.
+
 ## Catalogue des particuliers
 
 `/espace/catalogue` (`espace/catalogue.php`, `espace/js/catalogue.js`, `assets/css/catalogue.css`) présente les formations, ateliers et événements comme un agenda : « À la une » (les prochaines formations où il reste de la place), onglets À venir / Mes inscriptions / Passées (avec l'attestation à télécharger), recherche et filtres (type, gratuit, places disponibles, cette semaine, lieu), sessions groupées par mois avec une couleur par type (formation verte, atelier brun, événement bleu) et une jauge de places, et une fiche détaillée (durée, lieu, matériel à apporter, animateur, bouton d'inscription) à droite sur grand écran, en plein écran sinon. `/espace/catalogue?offre=formation-12` ouvre directement une fiche. Données : `GET /api/catalogue` (sessions à venir) et `GET /api/catalogue?vue=passees` (`api/internal/api/catalogue.go`).

@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/flag-icons/7.2.3/css/flag-icons.min.css">
     <link rel="stylesheet" href="<?= ressource("assets/css/style.css") ?>">
     <link rel="stylesheet" href="<?= ressource("assets/css/accueil.css") ?>">
+    <link rel="stylesheet" href="<?= ressource("assets/css/pages-publiques.css") ?>">
     <link rel="stylesheet" href="<?= ressource("assets/css/forum.css") ?>">
     <script src="<?= ressource("assets/js/config.js") ?>"></script>
     <script src="https://unpkg.com/vue@3.5.13/dist/vue.global.prod.js"></script>
@@ -24,60 +25,12 @@
 <!-- Forum public, sur le modèle d'un forum classique : index des catégories, tableau des sujets d'une catégorie,
      messages d'un sujet avec la carte de leur auteur. Tout le monde lit les sujets publics, seuls les inscrits
      connectés écrivent. Même page pour les visiteurs et les membres (l'entrée « Forums » des espaces y mène). -->
-<body class="page-accueil page-forum">
+<body class="page-accueil page-publique page-forum">
 
     <div id="app">
 
-        <header class="bandeau bandeau-forum">
-
-            <div class="barre-haut">
-                <nav class="liens-secondaires" :aria-label="$t('vitrine.nav.compte')">
-                    <div class="choix-langue-vitrine" ref="choixLangue" @keydown.esc="menuLangue = false">
-                        <button type="button" class="langue-actuelle" :aria-label="$t('commun.langue')"
-                            aria-haspopup="true" :aria-expanded="menuLangue" @click="menuLangue = !menuLangue">
-                            <span v-if="pays(langue)" :class="'fi fi-' + pays(langue)"></span>
-                            <span>{{ langue.toUpperCase() }}</span>
-                            <span class="chevron-langue" :class="{ ouvert: menuLangue }"></span>
-                        </button>
-                        <transition name="liste-langues">
-                            <ul v-if="menuLangue" class="liste-langues">
-                                <li v-for="l in langues" :key="l.code">
-                                    <button type="button" :class="{ actif: l.code === langue }"
-                                        :aria-current="l.code === langue" @click="choisirLangueVitrine(l.code)">
-                                        <span v-if="pays(l.code)" :class="'fi fi-' + pays(l.code)"></span>
-                                        <span v-else class="code-sans-drapeau">{{ l.code.toUpperCase() }}</span>
-                                        <span>{{ l.libelle }}</span>
-                                    </button>
-                                </li>
-                            </ul>
-                        </transition>
-                    </div>
-                    <a v-if="espace" class="bouton-vitrine bouton-plein" :href="espace">{{ $t('vitrine.mon_espace') }}</a>
-                    <template v-else>
-                        <a class="bouton-vitrine bouton-contour" :href="lienConnexion">{{ $t('connexion.se_connecter') }}</a>
-                        <a class="bouton-vitrine bouton-plein inscription-haut" :href="lienInscription">{{ $t('connexion.creer_compte') }}</a>
-                    </template>
-                </nav>
-            </div>
-
-            <div class="barre-principale">
-                <div class="marque">
-                    <img src="assets/img/LOGO-pa.png" alt="" class="marque-logo">
-                    <span>UpcycleConnect</span>
-                </div>
-                <nav class="liens-principaux" :aria-label="$t('vitrine.nav.sections')">
-                    <a href="/">{{ $t('vitrine.nav.accueil') }}</a>
-                    <a href="/#annonces">{{ $t('vitrine.nav.annonces') }}</a>
-                    <a href="/#agenda">{{ $t('vitrine.nav.agenda') }}</a>
-                    <a href="/forum" class="actif" aria-current="page">{{ $t('vitrine.nav.forum') }}</a>
-                </nav>
-            </div>
-
-            <div class="contenu titre-forum">
-                <h1>{{ $t('forums.titre') }}</h1>
-                <p>{{ $t('forums.sous_titre') }}</p>
-            </div>
-        </header>
+        <?php $pagePublique = "forum"; $titrePublic = "forums.titre"; $sousTitrePublic = "forums.sous_titre"; ?>
+        <?php include "inclus/bandeau-public.php"; ?>
 
         <main>
             <div class="contenu forum">
@@ -230,7 +183,7 @@
 
                 <!-- 3. Un sujet : messages avec la carte de leur auteur -->
                 <template v-else-if="vue === 'sujet'">
-                    <div v-if="etatSujet === 'reserve'" class="encadre-forum">
+                    <div v-if="etatSujet === 'reserve'" class="encadre-invitation">
                         <div>
                             <strong>{{ $t('forums.reserve.titre') }}</strong>
                             <p>{{ $t('forums.reserve.texte') }}</p>
@@ -295,7 +248,7 @@
                 </template>
 
                 <!-- Visiteur : invitation à rejoindre la communauté -->
-                <div v-if="!connecte && !chargement && etatSujet !== 'reserve'" class="encadre-forum">
+                <div v-if="!connecte && !chargement && etatSujet !== 'reserve'" class="encadre-invitation">
                     <div>
                         <strong>{{ $t('forums.rejoindre.titre') }}</strong>
                         <p>{{ $t('forums.rejoindre.texte') }}</p>

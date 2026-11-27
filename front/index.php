@@ -69,6 +69,7 @@
                     <a href="#annonces">{{ $t('vitrine.nav.annonces') }}</a>
                     <a href="#agenda">{{ $t('vitrine.nav.agenda') }}</a>
                     <a href="/forum">{{ $t('vitrine.nav.forum') }}</a>
+                    <a href="/projets">{{ $t('vitrine.nav.projets') }}</a>
                     <a href="#pour-qui">{{ $t('vitrine.nav.pour_qui') }}</a>
                     <a href="#rejoindre">{{ $t('vitrine.nav.rejoindre') }}</a>
                 </nav>
@@ -206,8 +207,27 @@
                 </div>
             </section>
 
+            <!-- Derniers projets d'upcycling partagés -->
+            <section v-if="donnees && donnees.projets.length" id="realisations" class="bloc-vitrine">
+                <div class="contenu">
+                    <h2 class="titre-section">{{ $t('vitrine.projets.titre') }}</h2>
+                    <p class="sous-titre-section">{{ $t('vitrine.projets.sous_titre') }}</p>
+                    <ul class="bande-realisations">
+                        <li v-for="p in donnees.projets" :key="p.id">
+                            <a class="realisation" :class="'fond-' + (p.materiau || 'aucun')" :href="'/projets?projet=' + p.id">
+                                <img v-if="p.photo_apres" :src="photoProjet(p.photo_apres)" alt="" loading="lazy">
+                                <span class="titre-realisation">{{ p.titre }}</span>
+                            </a>
+                        </li>
+                    </ul>
+                    <div class="centre">
+                        <a class="bouton-vitrine bouton-plein" href="/projets">{{ $t('vitrine.projets.voir_tout') }}</a>
+                    </div>
+                </div>
+            </section>
+
             <!-- Pour qui ? -->
-            <section id="pour-qui" class="bloc-vitrine">
+            <section id="pour-qui" class="bloc-vitrine bloc-clair">
                 <div class="contenu">
                     <h2 class="titre-section">{{ $t('vitrine.pour_qui.titre') }}</h2>
                     <div class="grille-profils">

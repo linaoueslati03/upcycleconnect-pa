@@ -1,45 +1,7 @@
-/* Forum public (forum.php). Reprend l'en-tête, les boutons et le choix de langue de l'accueil (accueil.css) :
-   même photo en fond, mais en bandeau court. Étiquettes rectangulaires, pas d'icônes décoratives. */
-
-/* ---------- En-tête ---------- */
-
-.page-forum .bandeau-forum {
-    min-height: 0;
-    padding-bottom: 44px;
-}
-
-.page-forum .liens-principaux a.actif {
-    border-bottom-color: #fff;
-}
-
-/* Titre aligné sur la colonne des sujets */
-.page-forum .titre-forum {
-    max-width: 920px;
-    margin-top: 42px;
-    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
-}
-
-.page-forum .titre-forum h1 {
-    margin: 0 0 8px;
-    color: #fff;
-    font-family: var(--police-titres);
-    font-size: 40px;
-    font-weight: 600;
-    text-transform: uppercase;
-}
-
-.titre-forum p {
-    max-width: 640px;
-    margin: 0;
-    font-size: 17px;
-}
+/* Forum public (forum.php). En-tête, fond et encadré d'invitation : pages-publiques.css.
+   Étiquettes rectangulaires, pas d'icônes décoratives. */
 
 /* ---------- Contenu ---------- */
-
-.page-forum main {
-    min-height: 55vh;
-    background: var(--fond-clair);
-}
 
 /* « .page-forum .forum » : même poids que « .page-accueil .contenu » (accueil.css), déclaré après lui */
 .page-forum .forum {
@@ -49,15 +11,6 @@
     display: flex;
     flex-direction: column;
     gap: 18px;
-}
-
-.page-forum .message-vitrine {
-    margin: 10px 0;
-}
-
-.page-forum .succes,
-.page-forum .erreur {
-    margin: 0;
 }
 
 /* Recherche, tri et nouveau sujet */
@@ -105,39 +58,6 @@
 .page-forum :is(.tri, .actions-message button, .barre-forum input, .fil-ariane a, .tableau-forum a, .numero-message):focus-visible {
     outline: 3px solid #8295ae;
     outline-offset: 2px;
-}
-
-.page-forum .bouton-vitrine {
-    cursor: pointer;
-}
-
-.page-forum .bouton-vitrine:disabled {
-    opacity: 0.45;
-    cursor: default;
-}
-
-/* Fil d'Ariane : Forum › Catégorie › Sujet */
-.fil-ariane {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 8px;
-    color: var(--texte-doux);
-    font-size: 14px;
-}
-
-.page-forum .fil-ariane a {
-    color: var(--vert-fonce);
-    font-weight: 500;
-    text-decoration: none;
-}
-
-.page-forum .fil-ariane a:hover {
-    text-decoration: underline;
-}
-
-.fil-ariane [aria-current] {
-    min-width: 0;
-    overflow-wrap: anywhere;
 }
 
 /* Tableaux du forum (index des catégories, sujets d'une catégorie) */
@@ -330,39 +250,6 @@
     border: 1px dashed var(--beige-fonce);
     border-radius: var(--rayon);
     color: var(--texte-doux);
-}
-
-/* Encadré « Envie de participer ? » / « Réservé aux membres » */
-.encadre-forum {
-    padding: 20px 22px;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    border: 1px solid var(--vert);
-    border-radius: var(--rayon);
-    background: var(--vert-clair);
-}
-
-.encadre-forum > div:first-child {
-    flex: 1 1 320px;
-}
-
-.encadre-forum strong {
-    font-family: var(--police-titres);
-    font-size: 17px;
-}
-
-.encadre-forum p {
-    margin: 4px 0 0;
-    color: var(--texte-doux);
-}
-
-.actions-encadre {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
 }
 
 /* ---------- Un sujet ---------- */
@@ -621,28 +508,6 @@
 /* ---------- Mobile ---------- */
 
 @media (max-width: 650px) {
-    /* L'accueil cache ses liens sur mobile (on y défile) ; ici ils restent, pour revenir à l'accueil */
-    .page-forum .liens-principaux {
-        display: flex;
-        gap: 6px 18px;
-    }
-
-    .page-forum .liens-principaux a {
-        font-size: 13px;
-    }
-
-    .page-forum .titre-forum h1 {
-        font-size: 28px;
-    }
-
-    .titre-forum {
-        margin-top: 24px;
-    }
-
-    .page-forum .bandeau-forum {
-        padding-bottom: 28px;
-    }
-
     .page-forum .forum {
         padding-top: 24px;
     }
@@ -695,15 +560,6 @@
 
     .choix-visibilite {
         grid-template-columns: 1fr;
-    }
-
-    .encadre-forum .bouton-vitrine,
-    .actions-encadre {
-        width: 100%;
-    }
-
-    .actions-encadre .bouton-vitrine {
-        flex: 1;
     }
 }
 

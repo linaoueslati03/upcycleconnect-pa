@@ -122,6 +122,13 @@ demarrerApp({
             this.afficher();
         });
         this.afficher();
+
+        // Arrivée depuis « Discuter sur le forum » d'un projet : « Nouveau sujet » prérempli avec son titre
+        const titrePropose = new URLSearchParams(window.location.search).get("nouveau");
+        if (titrePropose && this.connecte) {
+            this.ouvrirNouveauSujet();
+            this.nouveauSujet.titre = titrePropose.slice(0, 150);
+        }
     },
 
     methods: {

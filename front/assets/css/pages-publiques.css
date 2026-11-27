@@ -1,0 +1,158 @@
+/* En-tête, fond et encadré d'invitation communs aux pages publiques secondaires : le forum (forum.php)
+   et la galerie des projets (projets.php). Reprend les boutons et le choix de langue de l'accueil (accueil.css),
+   avec la même photo en fond mais en bandeau court. En-tête : front/inclus/bandeau-public.php. */
+
+/* ---------- En-tête ---------- */
+
+.page-publique .bandeau-court {
+    min-height: 0;
+    padding-bottom: 44px;
+}
+
+.page-publique .liens-principaux a.actif {
+    border-bottom-color: #fff;
+}
+
+/* Titre aligné sur la colonne du contenu */
+.page-publique .titre-page-publique {
+    max-width: 920px;
+    margin-top: 42px;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+}
+
+.page-publique .titre-page-publique h1 {
+    margin: 0 0 8px;
+    color: #fff;
+    font-family: var(--police-titres);
+    font-size: 40px;
+    font-weight: 600;
+    text-transform: uppercase;
+}
+
+.titre-page-publique p {
+    max-width: 640px;
+    margin: 0;
+    font-size: 17px;
+}
+
+/* ---------- Contenu ---------- */
+
+.page-publique main {
+    min-height: 55vh;
+    background: var(--fond-clair);
+}
+
+.page-publique .message-vitrine {
+    margin: 10px 0;
+}
+
+.page-publique .succes,
+.page-publique .erreur {
+    margin: 0;
+}
+
+.page-publique .bouton-vitrine {
+    cursor: pointer;
+}
+
+.page-publique .fil-ariane a:focus-visible {
+    outline: 3px solid #8295ae;
+    outline-offset: 2px;
+}
+
+.page-publique .bouton-vitrine:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+/* Fil d'Ariane : Forum › Catégorie › Sujet, Projets › Matériau › Projet */
+.fil-ariane {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    color: var(--texte-doux);
+    font-size: 14px;
+}
+
+.page-publique .fil-ariane a {
+    color: var(--vert-fonce);
+    font-weight: 500;
+    text-decoration: none;
+}
+
+.page-publique .fil-ariane a:hover {
+    text-decoration: underline;
+}
+
+.fil-ariane [aria-current] {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+/* Encadré « Envie de participer ? » (visiteurs) */
+.encadre-invitation {
+    padding: 20px 22px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    border: 1px solid var(--vert);
+    border-radius: var(--rayon);
+    background: var(--vert-clair);
+}
+
+.encadre-invitation > div:first-child {
+    flex: 1 1 320px;
+}
+
+.encadre-invitation strong {
+    font-family: var(--police-titres);
+    font-size: 17px;
+}
+
+.encadre-invitation p {
+    margin: 4px 0 0;
+    color: var(--texte-doux);
+}
+
+.actions-encadre {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+/* ---------- Mobile ---------- */
+
+@media (max-width: 650px) {
+    /* L'accueil cache ses liens sur mobile (on y défile) ; ici ils restent, pour revenir à l'accueil */
+    .page-publique .liens-principaux {
+        display: flex;
+        gap: 6px 18px;
+    }
+
+    .page-publique .liens-principaux a {
+        font-size: 13px;
+    }
+
+    .page-publique .titre-page-publique h1 {
+        font-size: 28px;
+    }
+
+    .page-publique .titre-page-publique {
+        margin-top: 24px;
+    }
+
+    .page-publique .bandeau-court {
+        padding-bottom: 28px;
+    }
+
+    .encadre-invitation .bouton-vitrine,
+    .actions-encadre {
+        width: 100%;
+    }
+
+    .actions-encadre .bouton-vitrine {
+        flex: 1;
+    }
+}

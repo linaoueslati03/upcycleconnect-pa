@@ -1108,6 +1108,36 @@
         "vous": "Par vous",
         "vous_meme": "Vous"
     },
+    "galerie": {
+        "aucun": "Aucun projet partagé pour le moment.",
+        "aucun_resultat": "Aucun projet ne correspond à votre recherche.",
+        "auteur": "Auteur",
+        "compte_etapes": "Aucune étape | {n} étape | {n} étapes",
+        "compte_projets": "Aucun projet partagé | {n} projet partagé | {n} projets partagés",
+        "compte_vues": "Aucune vue | {n} vue | {n} vues",
+        "copier_lien": "Copier le lien",
+        "discuter": {
+            "bouton": "Discuter sur le forum",
+            "texte": "Posez vos questions à l'auteur et à la communauté sur le forum.",
+            "titre": "Envie d'en parler ?"
+        },
+        "erreur_chargement": "Les projets n'ont pas pu être chargés.",
+        "filtrer": "Filtrer par matériau",
+        "introuvable": "Ce projet n'existe pas ou n'est plus partagé.",
+        "invitation": {
+            "texte": "Créez un compte gratuit pour documenter vos projets étape par étape et les partager avec la communauté.",
+            "titre": "Vous aussi, vous transformez des objets ?"
+        },
+        "lien_copie": "Lien copié",
+        "mes_projets": "Mes projets",
+        "modifier_mon_projet": "Modifier mon projet",
+        "pages": "Pages des projets",
+        "publie_le": "Publié le {date}",
+        "rechercher": "Rechercher un projet…",
+        "sous_titre": "Avant, après, et toutes les étapes entre les deux : les projets d'upcycling partagés par nos membres.",
+        "titre": "Réalisations de la communauté",
+        "titre_page": "Projets"
+    },
     "inscription": {
         "compte_cree_espace_indisponible": "Votre compte est créé. L'espace professionnel sera bientôt disponible.",
         "confirmer_mot_de_passe": "Confirmer le mot de passe",
@@ -1221,21 +1251,52 @@
         "ajouter_etape": "Ajouter l'étape",
         "aucun": "Vous n'avez pas encore de projet.",
         "aucune_etape": "Aucune étape documentée.",
+        "aucune_etape_aide": "Aucune étape pour l'instant. Commencez par une photo « avant » de l'objet récupéré.",
+        "ce_que_vous_avez_fait": "Ce que vous avez fait",
         "confirmer_suppression": "Supprimer ce projet et ses étapes ?",
-        "cree_le": "Créé le {date}",
+        "confirmer_suppression_etape": "Supprimer cette étape et ses photos ?",
         "creer": "Créer le projet",
+        "creer_premier": "Créer mon premier projet",
+        "envoi_en_cours": "Envoi en cours…",
         "erreur_chargement": "Erreur lors du chargement de vos projets",
+        "etape_n": "Étape {n}",
         "etapes": "Étapes de transformation",
-        "lien_photo": "Lien vers une photo (facultatif)",
+        "format_refuse": "Seules les photos JPG, PNG ou WebP sont acceptées.",
+        "formats_photos": "JPG, PNG ou WebP · {max} photos au plus · réduites automatiquement",
+        "glisser_photos": "Glissez vos photos ici ou cliquez pour les choisir",
+        "intro": "Documentez vos transformations étape par étape, avec des photos, puis partagez-les avec la communauté.",
+        "materiau": "Matériau principal",
+        "materiau_aucun": "Non précisé",
+        "message_partage": "Votre projet est maintenant visible dans la galerie publique.",
+        "message_prive": "Votre projet n'est plus visible dans la galerie publique.",
+        "mettre_en_avant": "Mettre en avant",
+        "mis_en_avant": "Mis en avant",
+        "modifier": "Modifier le projet",
+        "moment": "Moment",
+        "moments": {
+            "apres": "Après",
+            "avant": "Avant",
+            "pendant": "Pendant"
+        },
         "ne_plus_partager": "Ne plus partager",
+        "note_prive": "Ce projet est privé : vous seul·e le voyez. Partagez-le pour qu'il apparaisse dans la galerie publique.",
         "nouveau": "Nouveau projet",
-        "nouvelle_etape": "Nouvelle étape",
         "partage": "Partagé",
+        "partage_texte": "Dans la galerie publique, visible par tout le monde",
         "partager": "Partager avec la communauté",
-        "photo": "photo",
+        "photo_illisible": "Une photo n'a pas pu être lue.",
+        "photos": "Photos",
         "prive": "Privé",
+        "prive_texte": "Visible seulement par vous",
+        "qui_voit": "Qui peut voir ce projet ?",
+        "retirer_photo": "Retirer la photo",
         "supprimer": "Supprimer le projet",
-        "titre": "Mes projets d'upcycling"
+        "supprimer_etape": "Supprimer l'étape",
+        "titre": "Mes projets d'upcycling",
+        "titre_etape_exemple": "Ex. : ponçage et démontage",
+        "trop_de_photos": "{max} photos au plus par étape.",
+        "voir_galerie": "Voir la galerie publique",
+        "voir_page_publique": "Voir la page publique"
     },
     "role": {
         "1": "Particulier",
@@ -1607,6 +1668,7 @@
             "concept": "Le concept",
             "forum": "Forum",
             "pour_qui": "Pour qui ?",
+            "projets": "Projets",
             "rejoindre": "Nous rejoindre",
             "sections": "Sections de la page"
         },
@@ -1635,6 +1697,11 @@
                 "titre": "Professionnels et artisans"
             },
             "titre": "Pour qui ?"
+        },
+        "projets": {
+            "sous_titre": "Les dernières réalisations partagées par la communauté.",
+            "titre": "Ils l'ont fait",
+            "voir_tout": "Voir toutes les réalisations"
         },
         "rejoindre": {
             "bouton": "Créer mon compte",
