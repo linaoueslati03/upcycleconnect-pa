@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"strconv"
 	"strings"
@@ -24,7 +23,6 @@ import (
 
 const (
 	photosParEtape   = 3
-	taillePhotoMax   = 5 << 20 // 5 Mo par photo (le navigateur les réduit avant l'envoi)
 	projetsParPage   = 12
 	titreProjetMax   = 150
 	titreEtapeMax    = 120
@@ -37,8 +35,7 @@ const (
 )
 
 var (
-	momentsEtape       = map[string]bool{"avant": true, "pendant": true, "apres": true}
-	typesPhotoAcceptes = map[string]bool{"image/jpeg": true, "image/png": true, "image/webp": true}
+	momentsEtape = map[string]bool{"avant": true, "pendant": true, "apres": true}
 )
 
 // Un projet tel qu'il apparaît dans une liste (galerie, mes projets, accueil)
@@ -406,14 +403,6 @@ func (s *Serveur) gererSuppressionProjet(w http.ResponseWriter, r *http.Request)
 	envoyerJSON(w, http.StatusOK, map[string]string{"message": "projet supprimé"})
 }
 
-// Type réel d'une photo, d'après son contenu (et non d'après ce que le navigateur annonce) ; "" si refusée.
-func typePhoto(contenu []byte) string {
-	if typ := http.DetectContentType(contenu); typesPhotoAcceptes[typ] {
-		return typ
-	}
-	return ""
-}
-
 // POST /api/projets/{id}/etapes : formulaire multipart avec titre, description, moment (avant, pendant, après)
 // et jusqu'à 3 fichiers « photos » (JPG, PNG ou WebP de 5 Mo au plus chacun).
 func (s *Serveur) gererCreationEtape(w http.ResponseWriter, r *http.Request) {
@@ -426,12 +415,10 @@ func (s *Serveur) gererCreationEtape(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	r.Body = http.MaxBytesReader(w, r.Body, photosParEtape*taillePhotoMax+(1<<20))
-	if err := r.ParseMultipartForm(1 << 20); err != nil {
-		envoyerErreur(w, http.StatusBadRequest, "formulaire invalide ou photos trop lourdes (5 Mo au plus par photo)")
+	photos, ok := lirePhotosEnvoyees(w, r, photosParEtape)
+	if !ok {
 		return
 	}
-	defer r.MultipartForm.RemoveAll()
 
 	titre := strings.TrimSpace(r.FormValue("titre"))
 	description := strings.TrimSpace(r.FormValue("description"))
@@ -446,40 +433,6 @@ func (s *Serveur) gererCreationEtape(w http.ResponseWriter, r *http.Request) {
 	if !momentsEtape[moment] {
 		envoyerErreur(w, http.StatusBadRequest, "moment invalide (avant, pendant ou apres)")
 		return
-	}
-
-	fichiers := r.MultipartForm.File["photos"]
-	if len(fichiers) > photosParEtape {
-		envoyerErreur(w, http.StatusBadRequest, fmt.Sprintf("%d photos au plus par étape", photosParEtape))
-		return
-	}
-	type photo struct {
-		typ     string
-		contenu []byte
-	}
-	photos := make([]photo, 0, len(fichiers))
-	for _, f := range fichiers {
-		fichier, err := f.Open()
-		if err != nil {
-			envoyerErreur(w, http.StatusBadRequest, "photo illisible")
-			return
-		}
-		contenu, err := io.ReadAll(io.LimitReader(fichier, taillePhotoMax+1))
-		fichier.Close()
-		if err != nil {
-			envoyerErreur(w, http.StatusBadRequest, "photo illisible")
-			return
-		}
-		if len(contenu) > taillePhotoMax {
-			envoyerErreur(w, http.StatusBadRequest, "photo trop lourde (5 Mo au plus)")
-			return
-		}
-		typ := typePhoto(contenu)
-		if typ == "" {
-			envoyerErreur(w, http.StatusBadRequest, "format de photo refusé (JPG, PNG ou WebP)")
-			return
-		}
-		photos = append(photos, photo{typ, contenu})
 	}
 
 	tx, err := s.db.Begin()
@@ -572,19 +525,12 @@ func (s *Serveur) gererPhotoProjet(w http.ResponseWriter, r *http.Request) {
 		envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
 		return
 	}
-	cache := "public, max-age=3600"
 	if !partage {
 		lecteurID, role := s.roleConnecte(r)
 		if lecteurID != auteurID && role != roleAdministrateur {
 			envoyerErreur(w, http.StatusNotFound, "photo introuvable")
 			return
 		}
-		cache = "private, max-age=3600"
 	}
-	w.Header().Set("Content-Type", typ)
-	w.Header().Set("Content-Length", strconv.Itoa(len(contenu)))
-	w.Header().Set("Cache-Control", cache)
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.WriteHeader(http.StatusOK)
-	w.Write(contenu)
+	servirPhoto(w, typ, contenu, partage)
 }

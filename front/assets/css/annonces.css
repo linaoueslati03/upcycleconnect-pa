@@ -1,0 +1,537 @@
+/* Annonces (espace/annonces.php), comme un site de petites annonces. Les photos, les couleurs de matériau
+   et les étiquettes viennent de projets.css (mêmes teintes partout : bois brun, textile bleu…). */
+
+.onglets-annonces {
+    margin-bottom: 18px;
+    display: flex;
+    gap: 26px;
+    border-bottom: 1px solid var(--bordure);
+}
+
+.onglets-annonces button {
+    margin-bottom: -1px;
+    padding: 10px 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border: none;
+    border-bottom: 2px solid transparent;
+    background: none;
+    color: var(--texte-doux);
+    font-family: var(--police-texte);
+    font-size: 15px;
+    cursor: pointer;
+}
+
+.onglets-annonces button.actif {
+    border-bottom-color: var(--vert);
+    color: var(--texte);
+    font-weight: 600;
+}
+
+.onglets-annonces .compte {
+    min-width: 22px;
+    padding: 0 6px;
+    border-radius: 2px;
+    background: var(--beige);
+    font-size: 12px;
+    font-weight: 600;
+    text-align: center;
+}
+
+/* ---------- Filtres ---------- */
+
+.filtres-annonces {
+    margin-bottom: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.filtres-annonces input[type="search"] {
+    max-width: 560px;
+    height: 42px;
+    padding: 0 14px;
+    border: 1px solid var(--bordure);
+    border-radius: var(--rayon);
+    background: #fff;
+    font-family: var(--police-texte);
+    font-size: 15px;
+}
+
+.ligne-filtres {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.nom-filtre {
+    min-width: 92px;
+    color: var(--texte-doux);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.ligne-filtres button,
+.ligne-filtres select {
+    height: 34px;
+    padding: 0 12px;
+    border: 1px solid var(--bordure);
+    border-radius: 3px;
+    background: #fff;
+    color: var(--texte);
+    font-family: var(--police-texte);
+    font-size: 13.5px;
+    cursor: pointer;
+}
+
+.ligne-filtres button.actif { border-color: var(--nuit-clair); background: var(--nuit-clair); color: #fff; }
+.ligne-filtres button.materiau-bois.actif { border-color: var(--materiau-bois); background: var(--materiau-bois); }
+.ligne-filtres button.materiau-metal.actif { border-color: var(--materiau-metal); background: var(--materiau-metal); }
+.ligne-filtres button.materiau-textile.actif { border-color: var(--materiau-textile); background: var(--materiau-textile); }
+.ligne-filtres button.materiau-verre.actif { border-color: var(--materiau-verre); background: var(--materiau-verre); }
+.ligne-filtres button.materiau-plastique.actif { border-color: var(--materiau-plastique); background: var(--materiau-plastique); }
+
+.ligne-filtres .separateur {
+    width: 1px;
+    height: 22px;
+    background: var(--bordure);
+}
+
+.compteur-annonces {
+    margin: 4px 0 0;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.page-annonces :is(.onglets-annonces button, .ligne-filtres button, .ligne-filtres select, .carte-annonce-espace,
+    .fermer-fiche, .miniatures button):focus-visible {
+    outline: 3px solid #8295ae;
+    outline-offset: 2px;
+}
+
+/* ---------- Grille + fiche ---------- */
+
+.mise-en-page-annonces {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+}
+
+@media (min-width: 1200px) {
+    .mise-en-page-annonces.avec-fiche {
+        grid-template-columns: minmax(0, 1fr) 380px;
+    }
+}
+
+.resultats {
+    min-width: 0;
+}
+
+.grille-annonces-espace {
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 16px;
+    list-style: none;
+}
+
+.carte-annonce-espace {
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--bordure);
+    border-radius: var(--rayon);
+    background: #fff;
+    color: var(--texte);
+    font-family: var(--police-texte);
+    text-align: left;
+    cursor: pointer;
+    transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.carte-annonce-espace:hover {
+    box-shadow: 0 10px 24px rgba(20, 30, 45, 0.14);
+    transform: translateY(-2px);
+}
+
+.carte-annonce-espace.choisie {
+    border-color: var(--nuit-clair);
+    box-shadow: 0 0 0 2px var(--nuit-clair);
+}
+
+.photo-annonce {
+    aspect-ratio: 4 / 3;
+    width: 100%;
+}
+
+/* Prix (ou « Don ») posé sur la photo */
+.prix-photo {
+    position: absolute;
+    left: 8px;
+    bottom: 8px;
+    padding: 3px 9px;
+    border-radius: 3px;
+    background: #fff;
+    color: var(--nuit);
+    font-family: var(--police-titres);
+    font-size: 15px;
+    font-weight: 600;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+.prix-photo.don {
+    background: var(--vert);
+    color: #fff;
+    text-transform: uppercase;
+    font-size: 12.5px;
+    letter-spacing: 0.6px;
+}
+
+.nb-photos {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    padding: 1px 7px;
+    border-radius: 2px;
+    background: rgba(20, 30, 45, 0.7);
+    color: #fff;
+    font-size: 11.5px;
+    font-weight: 600;
+}
+
+.corps-annonce {
+    padding: 12px 14px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.titre-annonce {
+    font-family: var(--police-titres);
+    font-size: 15px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.voir-plus {
+    margin-top: 24px;
+    display: flex;
+    justify-content: center;
+}
+
+.vide-annonces {
+    padding: 34px 20px;
+    border: 1px dashed var(--beige-fonce);
+    border-radius: var(--rayon);
+    color: var(--texte-doux);
+    text-align: center;
+}
+
+/* ---------- Fiche ---------- */
+
+.fiche-annonce {
+    position: sticky;
+    top: 20px;
+    max-height: calc(100vh - 40px);
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow-y: auto;
+    border: 1px solid var(--bordure);
+    border-radius: var(--rayon);
+    background: #fff;
+    box-shadow: 0 10px 30px rgba(20, 30, 45, 0.08);
+}
+
+.fiche-annonce .fermer-fiche {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    z-index: 2;
+    width: 32px;
+    height: 32px;
+    border: none;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.92);
+    color: var(--texte);
+    font-size: 22px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.galerie-annonce {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.photo-principale {
+    aspect-ratio: 4 / 3;
+    border-radius: 4px;
+}
+
+.miniatures {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+}
+
+.miniatures button {
+    aspect-ratio: 1;
+    padding: 0;
+    border: 2px solid transparent;
+    border-radius: 3px;
+    cursor: pointer;
+}
+
+.miniatures button.active {
+    border-color: var(--vert);
+}
+
+.prix-fiche {
+    font-family: var(--police-titres);
+    font-size: 24px;
+    font-weight: 700;
+}
+
+.prix-fiche.don {
+    color: var(--vert-fonce);
+}
+
+.page-annonces .fiche-annonce h2 {
+    margin: -6px 0 0;
+    font-size: 19px;
+    letter-spacing: normal;
+    text-transform: none;
+    overflow-wrap: anywhere;
+}
+
+.faits-annonce {
+    margin: 0;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 6px 14px;
+    font-size: 14px;
+}
+
+.faits-annonce dt {
+    color: var(--texte-doux);
+}
+
+.faits-annonce dd {
+    margin: 0;
+    font-weight: 500;
+}
+
+.projets-fiche {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.projet-potentiel {
+    padding: 1px 8px;
+    border: 1px solid var(--bordure);
+    border-radius: 3px;
+    font-size: 12.5px;
+    font-weight: 500;
+}
+
+.description-annonce {
+    margin: 0;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+.vendeur-annonce {
+    padding-top: 12px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-top: 1px solid var(--bordure);
+    font-size: 14px;
+}
+
+.vendeur-annonce .ligne {
+    display: block;
+}
+
+.fiche-annonce .action-fiche {
+    padding-top: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    border-top: 1px solid var(--bordure);
+}
+
+.fiche-annonce .action-fiche p {
+    margin: 0;
+}
+
+.fiche-annonce .action-fiche :is(.button-submit, .button-draft) {
+    width: 100%;
+    text-align: center;
+}
+
+/* ---------- Mes annonces ---------- */
+
+.mes-annonces-liste {
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    list-style: none;
+}
+
+.ma-annonce {
+    padding: 12px;
+    display: grid;
+    grid-template-columns: 120px minmax(0, 1fr) auto;
+    gap: 16px;
+    align-items: center;
+    border: 1px solid var(--bordure);
+    border-radius: var(--rayon);
+    background: #fff;
+}
+
+.vignette-annonce {
+    aspect-ratio: 4 / 3;
+    border-radius: 4px;
+}
+
+.infos-ma-annonce {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.infos-ma-annonce strong {
+    font-size: 15.5px;
+    overflow-wrap: anywhere;
+}
+
+.etiquette.statut-en_ligne { color: var(--vert-fonce); background: var(--vert-clair); }
+.etiquette.statut-en_attente { color: #8a5200; background: #fbf1dc; }
+.etiquette.statut-reservee { color: var(--bleu); background: #e6ebf3; }
+.etiquette.statut-cedee { color: var(--texte-doux); background: var(--beige); }
+.etiquette.statut-refusee { color: var(--rouge); background: #fbe9e7; }
+
+.reservation-don {
+    margin: 4px 0 0;
+    padding: 8px 10px;
+    border-left: 3px solid var(--bleu);
+    background: #eef2f8;
+    font-size: 13.5px;
+    overflow-wrap: anywhere;
+}
+
+.actions-ma-annonce {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    min-width: 170px;
+}
+
+.actions-ma-annonce .lien-action {
+    text-align: center;
+}
+
+/* Formulaire : projets potentiels (3 au plus) */
+.choix-projets {
+    margin: 0 0 16px;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+    border: none;
+}
+
+.choix-projets legend {
+    margin-bottom: 8px;
+    padding: 0;
+    font-weight: 600;
+}
+
+.choix-projets label {
+    padding: 7px 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border: 1px solid var(--bordure);
+    border-radius: var(--rayon);
+    cursor: pointer;
+}
+
+.choix-projets label.choisi {
+    border-color: var(--vert);
+    background: var(--vert-clair);
+    font-weight: 600;
+}
+
+.choix-projets input {
+    accent-color: var(--vert);
+}
+
+.choix-projets label:has(input:disabled) {
+    opacity: 0.5;
+    cursor: default;
+}
+
+@media (max-width: 800px) {
+    .ma-annonce {
+        grid-template-columns: 96px minmax(0, 1fr);
+    }
+
+    .actions-ma-annonce {
+        grid-column: 1 / -1;
+        flex-direction: row;
+        flex-wrap: wrap;
+        min-width: 0;
+    }
+}
+
+/* Hors grand écran : la fiche s'ouvre en plein écran par-dessus la grille */
+@media (max-width: 1199px) {
+    .fiche-annonce {
+        position: fixed;
+        inset: 0 0 0 auto;
+        z-index: 50;
+        width: min(460px, 100%);
+        max-height: none;
+        border-radius: 0;
+        box-shadow: -10px 0 40px rgba(20, 30, 45, 0.25);
+    }
+}
+
+@media (max-width: 600px) {
+    .grille-annonces-espace {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .nom-filtre {
+        min-width: 100%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .carte-annonce-espace {
+        transition: none;
+    }
+
+    .carte-annonce-espace:hover {
+        transform: none;
+    }
+}

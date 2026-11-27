@@ -33,6 +33,7 @@ type AnnonceAccueil struct {
 	CategorieLibelle *string   `json:"categorie_libelle"`
 	Localisation     *string   `json:"localisation"`
 	DateCreation     time.Time `json:"date_creation"`
+	Photo            *int      `json:"photo"`
 }
 
 type RendezVousAccueil struct {
@@ -86,7 +87,8 @@ func (s *Serveur) gererAccueil(w http.ResponseWriter, r *http.Request) {
 
 	// 2. Dernières annonces en ligne
 	lignes, err := s.db.Query(`
-		SELECT a.id, a.titre, a.type, a.prix, c.code, c.libelle, a.localisation, a.date_creation
+		SELECT a.id, a.titre, a.type, a.prix, c.code, c.libelle, a.localisation, a.date_creation,
+		       (SELECT ph.id FROM photos_annonce ph WHERE ph.annonce_id = a.id ORDER BY ph.id LIMIT 1)
 		FROM annonces a
 		LEFT JOIN categories_materiaux c ON c.id = a.categorie_id
 		WHERE a.statut = 'en_ligne'
@@ -101,7 +103,8 @@ func (s *Serveur) gererAccueil(w http.ResponseWriter, r *http.Request) {
 		var a AnnonceAccueil
 		var prix sql.NullFloat64
 		var code, libelle, localisation sql.NullString
-		if err := lignes.Scan(&a.ID, &a.Titre, &a.Type, &prix, &code, &libelle, &localisation, &a.DateCreation); err != nil {
+		var photo sql.NullInt64
+		if err := lignes.Scan(&a.ID, &a.Titre, &a.Type, &prix, &code, &libelle, &localisation, &a.DateCreation, &photo); err != nil {
 			envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
 			return
 		}
@@ -117,6 +120,7 @@ func (s *Serveur) gererAccueil(w http.ResponseWriter, r *http.Request) {
 		if localisation.Valid && localisation.String != "" {
 			a.Localisation = &localisation.String
 		}
+		a.Photo = entierOuNil(photo)
 		accueil.Annonces = append(accueil.Annonces, a)
 	}
 

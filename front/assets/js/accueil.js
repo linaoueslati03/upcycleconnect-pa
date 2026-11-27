@@ -74,6 +74,10 @@ demarrerApp({
             return new Date(valeur).toLocaleDateString(langueCourante(), { month: "short" });
         },
 
+        photoAnnonce(id) {
+            return `${API_BASE_URL}/annonces/photos/${id}`;
+        },
+
         photoProjet(id) {
             return `${API_BASE_URL}/projets/photos/${id}`;
         },

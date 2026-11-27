@@ -37,6 +37,11 @@ func (s *Serveur) Routes() http.Handler {
 
 	mux.HandleFunc("GET /api/annonces", s.gererListeAnnonces)
 	mux.HandleFunc("GET /api/annonces/{id}", s.gererDetailAnnonce)
+	mux.HandleFunc("GET /api/annonces/photos/{id}", s.gererPhotoAnnonce)
+	mux.HandleFunc("POST /api/annonces/{id}/photos", s.gererAjoutPhotosAnnonce)
+	mux.HandleFunc("DELETE /api/annonces/{id}/photos/{photo}", s.gererSuppressionPhotoAnnonce)
+	mux.HandleFunc("POST /api/annonces/{id}/reserver", s.gererReservationDon)
+	mux.HandleFunc("DELETE /api/annonces/{id}/reservation", s.gererAnnulationReservationDon)
 	mux.HandleFunc("POST /api/annonces", s.gererCreationAnnonce)
 	mux.HandleFunc("PUT /api/annonces/{id}", s.gererModificationAnnonce)
 	mux.HandleFunc("DELETE /api/annonces/{id}", s.gererSuppressionAnnonce)

@@ -503,6 +503,16 @@
     box-shadow: var(--ombre-carte);
 }
 
+/* Photo de l'annonce (si elle en a une), collée aux bords haut et côtés de la carte */
+.photo-carte-annonce {
+    width: calc(100% + 48px);
+    max-width: none;
+    aspect-ratio: 16 / 10;
+    margin: -22px -24px 16px;
+    object-fit: cover;
+    border-radius: var(--rayon) var(--rayon) 0 0;
+}
+
 .carte-annonce-haut {
     display: flex;
     justify-content: space-between;

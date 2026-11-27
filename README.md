@@ -141,6 +141,13 @@ INSERT INTO langues (code, libelle) VALUES ('es', 'Español');
 
 Une clé absente d'une langue s'affiche en français (`fallbackLocale`).
 
+## Annonces
+
+`/espace/annonces` (`espace/annonces.php`, `espace/js/annonces.js`, `assets/css/annonces.css`) se présente comme un site de petites annonces : recherche, filtres demandés par le sujet (« type, localisation et projet potentiel ») — don ou vente, matériau, projet potentiel (meuble, luminaire, décoration, rangement, jardin, mode et accessoires, jouets, bricolage), lieu (liste des lieux existants), prix maximum, tri —, grille de cartes avec photo et prix, « Voir plus » (pages de 24, calculées par l'API) et fiche détaillée (photos, projets potentiels, vendeur, action). `/espace/annonces?annonce=12` ouvre directement une fiche.
+- **Photos** : 4 au plus par annonce (`photos_annonce`, migration 032), réduites dans le navigateur, vérifiées par le serveur comme celles des projets (`api/internal/api/photos.go`). Ajouter une photo à une annonce publiée la renvoie en validation ; l'administrateur voit les photos dans la page de validation.
+- **Dons** : « Réserver ce don » (particuliers et professionnels) passe l'annonce en « réservée » avec la personne dans `acheteur_id` ; le donneur est notifié, voit ses coordonnées dans Mes annonces, puis la marque « cédée » ou annule la réservation. L'onglet « Mes réservations » liste les dons réservés. (Une vente reste achetée par une commande, voir « Achats et paiement ».)
+- **Projets potentiels** : 3 au plus par annonce ; les annonces existantes ont reçu une proposition déduite de leur matériau (migration 032), modifiable par leur auteur.
+
 ## Projets d'upcycling
 
 Le sujet demande de « documenter les étapes de transformation des objets et partager leurs créations avec la communauté » (et, pour les professionnels, la « mise en avant des projets »).

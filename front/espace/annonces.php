@@ -1,6 +1,12 @@
 <?php
+// Annonces (particuliers et professionnels), présentées comme un site de petites annonces :
+// recherche et filtres (type, matériau, projet potentiel, lieu, prix), grille de cartes avec photo,
+// « Voir plus », fiche détaillée (à droite sur grand écran, en plein écran sinon) avec photos, vendeur et action
+// (acheter une vente, réserver un don). Onglet « Mes réservations » pour les dons réservés.
 require "inclus/espace.php";
 $titrePage = "nav.annonces";
+$feuillesStyle[] = "../assets/css/projets.css";
+$feuillesStyle[] = "../assets/css/annonces.css";
 ?>
 <!DOCTYPE html>
 <html lang="fr">
@@ -13,61 +19,166 @@ $titrePage = "nav.annonces";
     <?php include "../inclus/navigation.php"; ?>
 
     <div id="app">
-        <main>
+        <main class="page-annonces">
 
             <div class="page-header">
                 <h1>{{ $t('nav.annonces') }}</h1>
                 <a v-if="roleConnecte() === 'particulier'" class="btn-primary" href="mes-annonces">{{ $t('annonces.deposer') }}</a>
             </div>
 
-            <form class="barre-filtres" @submit.prevent="chargerAnnonces">
-                <div class="form-group">
-                    <label for="type">{{ $t('commun.type') }}</label>
-                    <select id="type" v-model="filtres.type">
-                        <option value="">{{ $t('commun.tous') }}</option>
-                        <option value="don">{{ $t('annonce.type.don') }}</option>
-                        <option value="vente">{{ $t('annonce.type.vente') }}</option>
+            <div class="onglets-annonces" role="tablist">
+                <button type="button" role="tab" :aria-selected="onglet === 'toutes'" :class="{ actif: onglet === 'toutes' }" @click="changerOnglet('toutes')">
+                    {{ $t('annonces.onglets.toutes') }}
+                </button>
+                <button type="button" role="tab" :aria-selected="onglet === 'reservations'" :class="{ actif: onglet === 'reservations' }" @click="changerOnglet('reservations')">
+                    {{ $t('annonces.onglets.reservations') }} <span class="compte">{{ reservations.length }}</span>
+                </button>
+            </div>
+
+            <!-- Recherche et filtres -->
+            <div v-if="onglet === 'toutes'" class="filtres-annonces">
+                <input id="recherche-annonces" type="search" v-model="filtres.q" @input="filtrerPlusTard"
+                    :placeholder="$t('annonces.rechercher')" :aria-label="$t('annonces.rechercher')">
+
+                <div class="ligne-filtres" role="group" :aria-label="$t('commun.type')">
+                    <button v-for="t in ['', 'don', 'vente']" :key="'type' + t" type="button" :class="{ actif: filtres.type === t }"
+                        @click="filtrer('type', t)">{{ t ? $t('annonces.types.' + t) : $t('commun.tous') }}</button>
+                    <span class="separateur" aria-hidden="true"></span>
+                    <select id="lieu-annonces" v-model="filtres.lieu" @change="filtrer()" :aria-label="$t('commun.localisation')">
+                        <option value="">{{ $t('annonces.tous_lieux') }}</option>
+                        <option v-for="lieu in lieux" :key="lieu" :value="lieu">{{ lieu }}</option>
+                    </select>
+                    <select id="prix-annonces" v-model="filtres.prix_max" @change="filtrer()" :aria-label="$t('annonces.prix_max')">
+                        <option value="">{{ $t('annonces.tous_prix') }}</option>
+                        <option v-for="p in [10, 25, 50, 100]" :key="p" :value="String(p)">{{ $t('annonces.jusqua', { prix: formaterPrix(p) }) }}</option>
+                    </select>
+                    <select id="tri-annonces" v-model="filtres.tri" @change="filtrer()" :aria-label="$t('annonces.trier')">
+                        <option v-for="t in ['recentes', 'prix_asc', 'prix_desc']" :key="t" :value="t">{{ $t('annonces.tris.' + t) }}</option>
                     </select>
                 </div>
-                <div class="form-group">
-                    <label for="localisation">{{ $t('commun.localisation') }}</label>
-                    <input id="localisation" type="search" v-model="filtres.localisation" :placeholder="$t('annonces.exemple_localisation')">
+
+                <div class="ligne-filtres" role="group" :aria-label="$t('annonces.categorie_materiau')">
+                    <span class="nom-filtre">{{ $t('annonces.materiau') }}</span>
+                    <button v-for="code in materiaux" :key="code" type="button" :class="['materiau-' + code, { actif: filtres.materiau === code }]"
+                        @click="filtrer('materiau', filtres.materiau === code ? '' : code)">{{ $t('categorie.' + code) }}</button>
                 </div>
-            </form>
+
+                <div class="ligne-filtres" role="group" :aria-label="$t('annonces.projet_potentiel')">
+                    <span class="nom-filtre">{{ $t('annonces.pour_faire') }}</span>
+                    <button v-for="p in projets" :key="p" type="button" :class="{ actif: filtres.projet === p }"
+                        @click="filtrer('projet', filtres.projet === p ? '' : p)">{{ $t('annonces.projets.' + p) }}</button>
+                </div>
+
+                <p class="compteur-annonces">
+                    <strong>{{ $t('annonces.compte', { n: total }, total) }}</strong>
+                    <button v-if="filtresActifs" type="button" class="lien-action" @click="effacerFiltres">{{ $t('catalogue.effacer_filtres') }}</button>
+                </p>
+            </div>
 
             <p v-if="erreur" class="erreur">{{ erreur }}</p>
-            <p v-if="!erreur && annonces.length === 0" class="discret">{{ $t('annonces.aucune') }}</p>
 
-            <div class="deux-colonnes">
-                <div class="grille">
-                    <div v-for="a in annonces" :key="a.id" class="carte carte-cliquable"
-                        :class="{ 'carte-selectionnee': selection && selection.id === a.id, 'carte-a-la-une': a.a_la_une }" @click="selection = a">
-                        <span v-if="a.a_la_une" class="badge-a-la-une">{{ $t('a_la_une.badge') }}</span>
-                        <span class="badge">{{ $t('annonce.type.' + a.type) }}</span>
-                        <h3>{{ a.titre }}</h3>
-                        <p class="discret">{{ a.localisation }} · {{ formaterDate(a.date_creation) }}</p>
-                        <p v-if="a.type === 'vente'"><strong>{{ formaterPrix(a.prix) }}</strong></p>
+            <div class="mise-en-page-annonces" :class="{ 'avec-fiche': fiche }">
+                <div class="resultats">
+                    <p v-if="chargement" class="discret">{{ $t('commun.chargement') }}</p>
+                    <p v-else-if="!annoncesAffichees.length" class="vide-annonces">
+                        {{ onglet === 'reservations' ? $t('annonces.aucune_reservation') : $t('annonces.aucune') }}
+                    </p>
+
+                    <ul class="grille-annonces-espace">
+                        <li v-for="a in annoncesAffichees" :key="a.id">
+                            <button type="button" class="carte-annonce-espace" :class="{ choisie: fiche && fiche.id === a.id }" @click="ouvrir(a.id)">
+                                <span class="photo-projet photo-annonce" :class="'fond-' + (a.categorie || 'aucun')">
+                                    <img v-if="a.photo" :src="photo(a.photo)" alt="" loading="lazy">
+                                    <span class="prix-photo" :class="{ don: a.type === 'don' }">{{ a.type === 'don' ? $t('annonces.types_court.don') : formaterPrix(a.prix) }}</span>
+                                    <span v-if="a.a_la_une" class="etiquette etiquette-avant etiquette-flottante">{{ $t('a_la_une.badge') }}</span>
+                                    <span v-if="a.nb_photos > 1" class="nb-photos">{{ a.nb_photos }}</span>
+                                </span>
+                                <span class="corps-annonce">
+                                    <span class="titre-annonce">{{ a.titre }}</span>
+                                    <span v-if="a.categorie" class="etiquette" :class="'materiau-' + a.categorie">{{ $t('categorie.' + a.categorie) }}</span>
+                                    <span class="discret">{{ a.localisation || $t('commun.non_precisee') }} · {{ ilYA(a.date_creation) }}</span>
+                                </span>
+                            </button>
+                        </li>
+                    </ul>
+
+                    <div v-if="onglet === 'toutes' && annonces.length < total" class="voir-plus">
+                        <button type="button" class="button-draft" :disabled="chargementSuite" @click="voirPlus">
+                            {{ chargementSuite ? $t('commun.chargement') : $t('annonces.voir_plus', { n: total - annonces.length }) }}
+                        </button>
                     </div>
                 </div>
 
-                <div v-if="selection" class="carte">
-                    <span class="badge">{{ $t('annonce.type.' + selection.type) }}</span>
-                    <h2>{{ selection.titre }}</h2>
-                    <p>{{ selection.description || $t('annonces.pas_de_description') }}</p>
-                    <ul class="liste-simple">
-                        <li><strong>{{ $t('commun.categorie') }} :</strong> {{ nomCategorie(selection.categorie_id) }}</li>
-                        <li><strong>{{ $t('commun.localisation') }} :</strong> {{ selection.localisation || $t('commun.non_precisee') }}</li>
-                        <li v-if="selection.type === 'vente'"><strong>{{ $t('commun.prix') }} :</strong> {{ formaterPrix(selection.prix) }}</li>
-                        <li><strong>{{ $t('annonces.publiee_le') }} :</strong> {{ formaterDate(selection.date_creation) }}</li>
-                    </ul>
-                    <template v-if="selection.type === 'vente'">
-                        <p v-if="estMonObjet(selection)" class="discret">{{ $t('annonces.votre_objet') }}</p>
-                        <button v-else class="button-submit bouton-acheter" :disabled="achatEnCours" @click="acheter(selection)">
-                            {{ $t('annonces.acheter', { prix: formaterPrix(selection.prix) }) }}
+                <!-- Fiche détaillée -->
+                <section v-if="fiche" class="fiche-annonce" :aria-label="fiche.titre">
+                    <button type="button" class="fermer-fiche" :aria-label="$t('commun.fermer')" @click="fermer">×</button>
+
+                    <div class="galerie-annonce">
+                        <span class="photo-projet photo-principale" :class="'fond-' + (fiche.categorie || 'aucun')">
+                            <img v-if="fiche.photos.length" :src="photo(fiche.photos[photoActive])" :alt="fiche.titre">
+                        </span>
+                        <div v-if="fiche.photos.length > 1" class="miniatures">
+                            <button v-for="(id, i) in fiche.photos" :key="id" type="button" class="photo-projet" :class="{ active: i === photoActive }"
+                                :aria-label="$t('annonces.photo_n', { n: i + 1 })" @click="photoActive = i">
+                                <img :src="photo(id)" alt="">
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="prix-fiche" :class="{ don: fiche.type === 'don' }">{{ fiche.type === 'don' ? $t('annonces.don_gratuit') : formaterPrix(fiche.prix) }}</div>
+                    <h2>{{ fiche.titre }}</h2>
+
+                    <div class="etiquettes">
+                        <span v-if="fiche.a_la_une" class="etiquette etiquette-avant">{{ $t('a_la_une.badge') }}</span>
+                        <span v-if="fiche.categorie" class="etiquette" :class="'materiau-' + fiche.categorie">{{ $t('categorie.' + fiche.categorie) }}</span>
+                    </div>
+
+                    <dl class="faits-annonce">
+                        <dt>{{ $t('commun.localisation') }}</dt>
+                        <dd>{{ fiche.localisation || $t('commun.non_precisee') }}</dd>
+                        <dt>{{ $t('annonces.publiee_le') }}</dt>
+                        <dd>{{ formaterDate(fiche.date_creation) }}</dd>
+                        <template v-if="fiche.projets_potentiels.length">
+                            <dt>{{ $t('annonces.pour_faire') }}</dt>
+                            <dd class="projets-fiche">
+                                <span v-for="p in fiche.projets_potentiels" :key="p" class="projet-potentiel">{{ $t('annonces.projets.' + p) }}</span>
+                            </dd>
+                        </template>
+                    </dl>
+
+                    <p class="description-annonce">{{ fiche.description || $t('annonces.pas_de_description') }}</p>
+
+                    <div class="vendeur-annonce">
+                        <span class="initiales-auteur grand" :class="fiche.role_vendeur === 'professionnel' ? 'role-artisan' : ''">{{ initiales(fiche.vendeur) }}</span>
+                        <span>
+                            <strong>{{ fiche.vendeur }}</strong>
+                            <span v-if="fiche.role_vendeur === 'professionnel'" class="badge-role">{{ $t('forums.roles.artisan') }}</span>
+                            <span class="discret ligne">{{ $t('forums.membre_depuis', { date: moisAnnee(fiche.membre_depuis) }) }}</span>
+                            <span class="discret ligne">{{ $t('annonces.compte_en_ligne', { n: fiche.nb_annonces_vendeur }, fiche.nb_annonces_vendeur) }}</span>
+                        </span>
+                    </div>
+
+                    <!-- Action selon l'annonce -->
+                    <div class="action-fiche">
+                        <p v-if="erreurAction" class="erreur">{{ erreurAction }}</p>
+                        <template v-if="fiche.mienne">
+                            <p class="discret">{{ $t('annonces.votre_objet') }}</p>
+                            <a class="button-draft" href="mes-annonces">{{ $t('nav.mes_annonces') }}</a>
+                        </template>
+                        <template v-else-if="fiche.reservee_par_moi">
+                            <p class="succes">✓ {{ $t('annonces.reserve_par_vous') }}</p>
+                            <button type="button" class="button-draft" :disabled="envoi" @click="annulerReservation">{{ $t('annonces.annuler_reservation') }}</button>
+                        </template>
+                        <p v-else-if="fiche.statut !== 'en_ligne'" class="discret">{{ $t('annonces.plus_disponible') }}</p>
+                        <button v-else-if="fiche.type === 'vente'" type="button" class="button-submit" :disabled="envoi" @click="acheter">
+                            {{ $t('annonces.acheter', { prix: formaterPrix(fiche.prix) }) }}
                         </button>
-                        <p v-if="erreurAchat" class="erreur">{{ erreurAchat }}</p>
-                    </template>
-                </div>
+                        <template v-else>
+                            <button type="button" class="button-submit" :disabled="envoi" @click="reserver">{{ $t('annonces.reserver') }}</button>
+                            <p class="discret">{{ $t('annonces.reserver_aide') }}</p>
+                        </template>
+                    </div>
+                </section>
             </div>
 
         </main>

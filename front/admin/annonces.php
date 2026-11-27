@@ -47,6 +47,14 @@ $titrePage = "admin.annonces.titre";
                             <td>
                                 <strong>{{ a.titre }}</strong><br>
                                 <span>{{ a.description }}</span>
+                                <span v-if="a.projets_potentiels.length" class="discret projets-moderation">
+                                    {{ a.projets_potentiels.map((p) => $t('annonces.projets.' + p)).join(' · ') }}
+                                </span>
+                                <span v-if="a.photos.length" class="photos-moderation">
+                                    <a v-for="id in a.photos" :key="id" :href="urlsPhotos[id] || '#'" target="_blank" rel="noopener">
+                                        <img v-if="urlsPhotos[id]" :src="urlsPhotos[id]" :alt="$t('annonces.photo_n', { n: a.photos.indexOf(id) + 1 })">
+                                    </a>
+                                </span>
                             </td>
                             <td>{{ a.auteur }}</td>
                             <td>

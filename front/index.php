@@ -135,6 +135,7 @@
 
                     <ul v-else class="grille-annonces">
                         <li v-for="annonce in donnees.annonces" :key="annonce.id" class="carte-annonce">
+                            <img v-if="annonce.photo" class="photo-carte-annonce" :src="photoAnnonce(annonce.photo)" alt="" loading="lazy">
                             <div class="carte-annonce-haut">
                                 <span :class="['pastille', 'pastille-' + annonce.type]">{{ $t('vitrine.annonces.' + annonce.type) }}</span>
                                 <span class="prix">{{ prix(annonce) }}</span>

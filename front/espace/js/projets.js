@@ -7,23 +7,6 @@
 const MATERIAUX_PROJETS = ["bois", "metal", "textile", "verre", "plastique"];
 const MOMENTS_ETAPE = ["avant", "pendant", "apres"];
 const PHOTOS_PAR_ETAPE = 3;
-const COTE_MAX_PHOTO = 1600;
-
-async function reduirePhoto(fichier) {
-    const image = await createImageBitmap(fichier);
-    const echelle = Math.min(1, COTE_MAX_PHOTO / Math.max(image.width, image.height));
-    const toile = document.createElement("canvas");
-    toile.width = Math.round(image.width * echelle);
-    toile.height = Math.round(image.height * echelle);
-    const contexte = toile.getContext("2d");
-    contexte.fillStyle = "#fff"; // fond blanc pour les PNG transparents
-    contexte.fillRect(0, 0, toile.width, toile.height);
-    contexte.drawImage(image, 0, 0, toile.width, toile.height);
-    image.close();
-    return new Promise((resolu, rejete) => {
-        toile.toBlob((blob) => (blob ? resolu(blob) : rejete(new Error())), "image/jpeg", 0.85);
-    });
-}
 
 const etapeVide = () => ({ moment: "pendant", titre: "", description: "", photos: [] });
 
