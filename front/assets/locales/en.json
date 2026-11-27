@@ -646,9 +646,9 @@
     "annonces": {
         "acheter": "Buy ({prix})",
         "annuler_reservation": "Cancel the reservation",
+        "aucun_objet": "You have not reserved, received or bought any item yet.",
         "aucune": "No listing matches your search.",
         "aucune_mienne": "You have not posted any listing yet.",
-        "aucune_reservation": "You have not reserved any donation.",
         "categorie_materiau": "Material category",
         "compte": "No listings | {n} listing | {n} listings",
         "compte_en_ligne": "No listing online | {n} listing online | {n} listings online",
@@ -660,6 +660,16 @@
         "envoyee_validation": "Listing sent: it will be visible once approved by our team.",
         "erreur_chargement": "Error while loading listings",
         "erreur_chargement_miennes": "Error while loading your listings",
+        "etat_fiche": {
+            "achete": "You bought this item.",
+            "recu": "The donor handed this donation over to you.",
+            "reserve": "You reserved this item."
+        },
+        "etats_objet": {
+            "achete": "Bought",
+            "recu": "Received",
+            "reserve": "Reserved"
+        },
         "exemple_localisation": "e.g. Paris",
         "jusqua": "Up to {prix}",
         "marquer_cedee": "Mark as given away / sold",
@@ -667,7 +677,7 @@
         "modifier": "Edit listing",
         "nouvelle": "New listing",
         "onglets": {
-            "reservations": "My reservations",
+            "objets": "My items",
             "toutes": "All listings"
         },
         "pas_de_description": "No description.",
@@ -713,6 +723,7 @@
             "don": "Free"
         },
         "voir_annonce": "See the listing",
+        "voir_facture": "See the invoice",
         "voir_plus": "See more listings ({n} left)",
         "votre_objet": "This is your item."
     },

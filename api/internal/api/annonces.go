@@ -26,6 +26,8 @@ import (
 // - Vente : achat par une commande (commandes.go) ; l'objet est « reservee » sans acheteur pendant le paiement.
 // - Don : « Réserver ce don » le passe en « reservee » avec la personne dans acheteur_id ; le donneur est notifié,
 //   voit ses coordonnées dans Mes annonces, puis le marque « cédée » (ou annule la réservation).
+// - « Mes objets » (?mes_objets=true) : ce que la personne a réservé, reçu ou acheté (acheteur_id), avec la
+//   facture d'un achat. Elle est notifiée quand le donneur lui remet le don et quand son achat est confirmé.
 
 const (
 	annoncesParPage   = 24
@@ -71,6 +73,9 @@ type AnnonceResume struct {
 	ALaUne      bool    `json:"a_la_une"`
 	// Mes annonces : la personne qui a réservé mon don (nom et e-mail, pour s'organiser)
 	ReserveePar *string `json:"reservee_par,omitempty"`
+	// Mes objets : « reserve » (don réservé), « recu » (don remis) ou « achete » (vente payée), et la facture
+	EtatObjet *string `json:"etat_objet,omitempty"`
+	FactureID *int    `json:"facture_id,omitempty"`
 }
 
 type ListeAnnonces struct {
@@ -132,13 +137,18 @@ const requeteResumesAnnonces = `
 	       ` + annonceALaUneSQ + `,
 	       CASE WHEN a.type = 'don' AND a.statut = 'reservee' AND a.acheteur_id IS NOT NULL
 	            THEN (SELECT b.prenom || ' ' || b.nom || ' (' || b.email || ')' FROM utilisateurs b WHERE b.id = a.acheteur_id) END,
+	       a.acheteur_id,
+	       (SELECT d.id FROM commandes co JOIN documents d ON d.commande_id = co.id AND d.type_document = 'facture'
+	         WHERE co.type = 'vente' AND co.reference_id = a.id AND co.statut = 'payee' AND co.utilisateur_id = a.acheteur_id
+	         ORDER BY co.id DESC LIMIT 1),
 	       COUNT(*) OVER ()
 	FROM annonces a
 	JOIN utilisateurs u ON u.id = a.utilisateur_id
 	JOIN roles r ON r.id = u.role_id
 	LEFT JOIN categories_materiaux c ON c.id = a.categorie_id`
 
-func (s *Serveur) listerResumesAnnonces(condition string, parametres []any, suite string, avecReservation bool) ([]AnnonceResume, int, error) {
+// Lecteur : la personne connectée (0 = visiteur) ; « avecReservation » : afficher qui a réservé mon don.
+func (s *Serveur) listerResumesAnnonces(condition string, parametres []any, suite string, avecReservation bool, lecteurID ...int) ([]AnnonceResume, int, error) {
 	lignes, err := s.db.Query(requeteResumesAnnonces+" WHERE "+condition+" "+suite, parametres...)
 	if err != nil {
 		return nil, 0, err
@@ -149,10 +159,15 @@ func (s *Serveur) listerResumesAnnonces(condition string, parametres []any, suit
 	for lignes.Next() {
 		var a AnnonceResume
 		var categorie, reserveePar sql.NullString
-		var photo sql.NullInt64
+		var photo, acheteur, facture sql.NullInt64
 		if err := scannerAnnonce(lignes, &a.Annonce, &categorie, &a.Vendeur, &a.RoleVendeur, &photo, &a.NbPhotos,
-			&a.ALaUne, &reserveePar, &total); err != nil {
+			&a.ALaUne, &reserveePar, &acheteur, &facture, &total); err != nil {
 			return nil, 0, err
+		}
+		if len(lecteurID) > 0 && lecteurID[0] != 0 && acheteur.Valid && int(acheteur.Int64) == lecteurID[0] {
+			etat := etatObjet(a.Type, a.Statut)
+			a.EtatObjet = &etat
+			a.FactureID = entierOuNil(facture)
 		}
 		if categorie.Valid {
 			a.Categorie = &categorie.String
@@ -164,6 +179,18 @@ func (s *Serveur) listerResumesAnnonces(condition string, parametres []any, suit
 		annonces = append(annonces, a)
 	}
 	return annonces, total, lignes.Err()
+}
+
+// État d'un objet pour la personne qui l'a réservé ou acheté
+func etatObjet(typeAnnonce, statut string) string {
+	switch {
+	case statut != "cedee":
+		return "reserve"
+	case typeAnnonce == "don":
+		return "recu"
+	default:
+		return "achete"
+	}
 }
 
 // Filtres du catalogue, traduits en conditions SQL numérotées à partir de $1
@@ -210,18 +237,19 @@ func (s *Serveur) gererListeAnnonces(w http.ResponseWriter, r *http.Request) {
 	}
 	requete := r.URL.Query()
 
-	if requete.Get("mine") == "true" || requete.Get("reservations") == "true" {
+	if requete.Get("mine") == "true" || requete.Get("mes_objets") == "true" {
 		utilisateurID, err := s.utilisateurConnecte(r)
 		if err != nil {
 			envoyerErreur(w, http.StatusUnauthorized, "non authentifié")
 			return
 		}
 		condition := "a.utilisateur_id = $1"
-		if requete.Get("reservations") == "true" {
-			condition = "a.type = 'don' AND a.statut = 'reservee' AND a.acheteur_id = $1"
+		if requete.Get("mes_objets") == "true" {
+			// Dons réservés ou reçus, objets achetés (une vente en cours de paiement n'a pas encore d'acheteur)
+			condition = "a.acheteur_id = $1 AND a.statut IN ('reservee', 'cedee')"
 		}
-		annonces, _, err := s.listerResumesAnnonces(condition, []any{utilisateurID}, "ORDER BY a.date_creation DESC, a.id DESC",
-			requete.Get("mine") == "true")
+		annonces, _, err := s.listerResumesAnnonces(condition, []any{utilisateurID},
+			"ORDER BY (a.statut = 'reservee') DESC, a.date_creation DESC, a.id DESC", requete.Get("mine") == "true", utilisateurID)
 		if err != nil {
 			envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
 			return
@@ -294,7 +322,7 @@ func (s *Serveur) gererDetailAnnonce(w http.ResponseWriter, r *http.Request) {
 	}
 	lecteurID, role := s.roleConnecte(r)
 
-	annonces, _, err := s.listerResumesAnnonces("a.id = $1", []any{id}, "", true)
+	annonces, _, err := s.listerResumesAnnonces("a.id = $1", []any{id}, "", true, lecteurID)
 	if err != nil {
 		envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
 		return
@@ -524,7 +552,7 @@ func (s *Serveur) gererModificationAnnonce(w http.ResponseWriter, r *http.Reques
 	ligne := tx.QueryRow(`
 		UPDATE annonces SET titre=$1, description=$2, type=$3, prix=$4, categorie_id=$5, localisation=$6, statut=$7,
 		       projets_potentiels=$8,
-		       acheteur_id = CASE WHEN $7 IN ('en_ligne', 'en_attente') AND type = 'don' THEN NULL ELSE acheteur_id END
+		       acheteur_id = CASE WHEN $7::varchar IN ('en_ligne', 'en_attente') AND type = 'don' THEN NULL ELSE acheteur_id END
 		WHERE id = $9
 		RETURNING `+colonnesAnnonce,
 		entree.Titre, entree.Description, entree.Type, entree.Prix, entree.CategorieID, entree.Localisation, entree.Statut,
@@ -535,8 +563,13 @@ func (s *Serveur) gererModificationAnnonce(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
+	var beneficiaire sql.NullInt64
 	if entree.Statut == "cedee" && avant.Statut != "cedee" {
 		if err := ajouterPointsScore(tx, a.UtilisateurID, pointsAnnonceCedee, "Annonce cédée"); err != nil {
+			envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
+			return
+		}
+		if err := tx.QueryRow("SELECT acheteur_id FROM annonces WHERE id = $1", a.ID).Scan(&beneficiaire); err != nil {
 			envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
 			return
 		}
@@ -545,6 +578,13 @@ func (s *Serveur) gererModificationAnnonce(w http.ResponseWriter, r *http.Reques
 	if err := tx.Commit(); err != nil {
 		envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
 		return
+	}
+
+	// Don remis : la personne qui l'avait réservé le retrouve dans Annonces → Mes objets
+	if a.Type == "don" && beneficiaire.Valid && int(beneficiaire.Int64) != a.UtilisateurID {
+		notifierAvecLien(int(beneficiaire.Int64), "Don reçu",
+			"Le donneur a marqué « "+a.Titre+" » comme remis. Retrouve-le dans Annonces, onglet Mes objets.",
+			fmt.Sprintf("annonces?annonce=%d", a.ID))
 	}
 
 	envoyerJSON(w, http.StatusOK, a)

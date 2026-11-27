@@ -2,7 +2,7 @@
 // Annonces (particuliers et professionnels), présentées comme un site de petites annonces :
 // recherche et filtres (type, matériau, projet potentiel, lieu, prix), grille de cartes avec photo,
 // « Voir plus », fiche détaillée (à droite sur grand écran, en plein écran sinon) avec photos, vendeur et action
-// (acheter une vente, réserver un don). Onglet « Mes réservations » pour les dons réservés.
+// (acheter une vente, réserver un don). Onglet « Mes objets » : dons réservés ou reçus et objets achetés (avec facture).
 require "inclus/espace.php";
 $titrePage = "nav.annonces";
 $feuillesStyle[] = "../assets/css/projets.css";
@@ -30,8 +30,8 @@ $feuillesStyle[] = "../assets/css/annonces.css";
                 <button type="button" role="tab" :aria-selected="onglet === 'toutes'" :class="{ actif: onglet === 'toutes' }" @click="changerOnglet('toutes')">
                     {{ $t('annonces.onglets.toutes') }}
                 </button>
-                <button type="button" role="tab" :aria-selected="onglet === 'reservations'" :class="{ actif: onglet === 'reservations' }" @click="changerOnglet('reservations')">
-                    {{ $t('annonces.onglets.reservations') }} <span class="compte">{{ reservations.length }}</span>
+                <button type="button" role="tab" :aria-selected="onglet === 'objets'" :class="{ actif: onglet === 'objets' }" @click="changerOnglet('objets')">
+                    {{ $t('annonces.onglets.objets') }} <span class="compte">{{ objets.length }}</span>
                 </button>
             </div>
 
@@ -81,7 +81,7 @@ $feuillesStyle[] = "../assets/css/annonces.css";
                 <div class="resultats">
                     <p v-if="chargement" class="discret">{{ $t('commun.chargement') }}</p>
                     <p v-else-if="!annoncesAffichees.length" class="vide-annonces">
-                        {{ onglet === 'reservations' ? $t('annonces.aucune_reservation') : $t('annonces.aucune') }}
+                        {{ onglet === 'objets' ? $t('annonces.aucun_objet') : $t('annonces.aucune') }}
                     </p>
 
                     <ul class="grille-annonces-espace">
@@ -92,6 +92,7 @@ $feuillesStyle[] = "../assets/css/annonces.css";
                                     <span class="prix-photo" :class="{ don: a.type === 'don' }">{{ a.type === 'don' ? $t('annonces.types_court.don') : formaterPrix(a.prix) }}</span>
                                     <span v-if="a.a_la_une" class="etiquette etiquette-avant etiquette-flottante">{{ $t('a_la_une.badge') }}</span>
                                     <span v-if="a.nb_photos > 1" class="nb-photos">{{ a.nb_photos }}</span>
+                                    <span v-if="a.etat_objet" class="etat-objet" :class="'etat-' + a.etat_objet">{{ $t('annonces.etats_objet.' + a.etat_objet) }}</span>
                                 </span>
                                 <span class="corps-annonce">
                                     <span class="titre-annonce">{{ a.titre }}</span>
@@ -168,6 +169,10 @@ $feuillesStyle[] = "../assets/css/annonces.css";
                         <template v-else-if="fiche.reservee_par_moi">
                             <p class="succes">✓ {{ $t('annonces.reserve_par_vous') }}</p>
                             <button type="button" class="button-draft" :disabled="envoi" @click="annulerReservation">{{ $t('annonces.annuler_reservation') }}</button>
+                        </template>
+                        <template v-else-if="fiche.etat_objet">
+                            <p class="succes">✓ {{ $t('annonces.etat_fiche.' + fiche.etat_objet) }}</p>
+                            <button v-if="fiche.facture_id" type="button" class="button-draft" @click="voirFacture">{{ $t('annonces.voir_facture') }}</button>
                         </template>
                         <p v-else-if="fiche.statut !== 'en_ligne'" class="discret">{{ $t('annonces.plus_disponible') }}</p>
                         <button v-else-if="fiche.type === 'vente'" type="button" class="button-submit" :disabled="envoi" @click="acheter">

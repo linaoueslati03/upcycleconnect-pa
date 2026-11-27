@@ -56,3 +56,18 @@ func TestMemeContenuProjets(t *testing.T) {
 		t.Error("changer les projets potentiels est une modification du contenu")
 	}
 }
+
+// Mes objets : un don réservé, un don remis et une vente payée n'ont pas le même état
+func TestEtatObjet(t *testing.T) {
+	cas := map[[2]string]string{
+		{"don", "reservee"}:   "reserve",
+		{"don", "cedee"}:      "recu",
+		{"vente", "cedee"}:    "achete",
+		{"vente", "reservee"}: "reserve",
+	}
+	for entree, attendu := range cas {
+		if obtenu := etatObjet(entree[0], entree[1]); obtenu != attendu {
+			t.Errorf("%v : obtenu %q, attendu %q", entree, obtenu, attendu)
+		}
+	}
+}

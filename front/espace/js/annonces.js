@@ -13,7 +13,7 @@ demarrerApp({
         return {
             onglet: "toutes",
             annonces: [],
-            reservations: [],
+            objets: [],
             total: 0,
             page: 1,
             lieux: [],
@@ -33,7 +33,7 @@ demarrerApp({
 
     computed: {
         annoncesAffichees() {
-            return this.onglet === "reservations" ? this.reservations : this.annonces;
+            return this.onglet === "objets" ? this.objets : this.annonces;
         },
 
         filtresActifs() {
@@ -47,12 +47,17 @@ demarrerApp({
     },
 
     async mounted() {
-        await Promise.all([this.charger(), this.chargerReservations()]);
+        await Promise.all([this.charger(), this.chargerObjets()]);
         this.chargement = false;
 
+        // Fiche demandée dans l'adresse (lien d'une notification) ; un objet réservé, reçu ou acheté
+        // s'ouvre dans l'onglet « Mes objets »
         const demandee = Number(new URLSearchParams(window.location.search).get("annonce"));
         if (demandee) {
-            this.ouvrir(demandee);
+            await this.ouvrir(demandee);
+            if (this.fiche && this.fiche.etat_objet) {
+                this.onglet = "objets";
+            }
         } else if (GRAND_ECRAN_ANNONCES.matches && this.annonces.length) {
             this.ouvrir(this.annonces[0].id, false);
         }
@@ -104,10 +109,11 @@ demarrerApp({
             }
         },
 
-        async chargerReservations() {
-            const reponse = await appelerApi("/annonces?reservations=true");
+        // Mes objets : dons réservés ou reçus, objets achetés
+        async chargerObjets() {
+            const reponse = await appelerApi("/annonces?mes_objets=true");
             if (reponse.ok) {
-                this.reservations = await reponse.json();
+                this.objets = await reponse.json();
             }
         },
 
@@ -200,12 +206,21 @@ demarrerApp({
                     return;
                 }
                 const id = this.fiche.id;
-                await Promise.all([this.charger(), this.chargerReservations()]);
+                await Promise.all([this.charger(), this.chargerObjets()]);
                 await this.ouvrir(id, false);
             } catch (erreur) {
                 this.erreurAction = t("commun.serveur_injoignable");
             } finally {
                 this.envoi = false;
+            }
+        },
+
+        async voirFacture() {
+            this.erreurAction = "";
+            try {
+                await recupererPdf(`/documents/${this.fiche.facture_id}/pdf`);
+            } catch (erreur) {
+                this.erreurAction = erreur.message;
             }
         },
 

@@ -506,6 +506,12 @@ func (s *Serveur) confirmerCommande(id int, referenceExterne string) (Commande, 
 	if destinataireID != 0 && destinataireID != c.UtilisateurID {
 		notifierAvecLien(destinataireID, titreNotification, messageNotification, lienNotification)
 	}
+	// L'acheteur d'un objet est aussi prévenu : il le retrouve, avec sa facture, dans Annonces → Mes objets
+	if c.Type == "vente" {
+		notifierAvecLien(c.UtilisateurID, "Achat confirmé",
+			"Ton achat « "+c.Libelle+" » est confirmé. Retrouve l'objet et sa facture dans Annonces, onglet Mes objets.",
+			fmt.Sprintf("annonces?annonce=%d", c.ReferenceID))
+	}
 	return c, nil
 }
 

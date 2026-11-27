@@ -646,9 +646,9 @@
     "annonces": {
         "acheter": "Acheter ({prix})",
         "annuler_reservation": "Annuler la réservation",
+        "aucun_objet": "Vous n'avez encore réservé, reçu ni acheté aucun objet.",
         "aucune": "Aucune annonce ne correspond à votre recherche.",
         "aucune_mienne": "Vous n'avez pas encore publié d'annonce.",
-        "aucune_reservation": "Vous n'avez réservé aucun don.",
         "categorie_materiau": "Catégorie de matériau",
         "compte": "Aucune annonce | {n} annonce | {n} annonces",
         "compte_en_ligne": "Aucune annonce en ligne | {n} annonce en ligne | {n} annonces en ligne",
@@ -660,6 +660,16 @@
         "envoyee_validation": "Annonce envoyée : elle sera visible après validation par notre équipe.",
         "erreur_chargement": "Erreur lors du chargement des annonces",
         "erreur_chargement_miennes": "Erreur lors du chargement de vos annonces",
+        "etat_fiche": {
+            "achete": "Vous avez acheté cet objet.",
+            "recu": "Le donneur vous a remis ce don.",
+            "reserve": "Vous avez réservé cet objet."
+        },
+        "etats_objet": {
+            "achete": "Acheté",
+            "recu": "Reçu",
+            "reserve": "Réservé"
+        },
         "exemple_localisation": "Ex. Paris",
         "jusqua": "Jusqu'à {prix}",
         "marquer_cedee": "Marquer comme cédée",
@@ -667,7 +677,7 @@
         "modifier": "Modifier l'annonce",
         "nouvelle": "Nouvelle annonce",
         "onglets": {
-            "reservations": "Mes réservations",
+            "objets": "Mes objets",
             "toutes": "Toutes les annonces"
         },
         "pas_de_description": "Pas de description.",
@@ -713,6 +723,7 @@
             "don": "Don"
         },
         "voir_annonce": "Voir l'annonce",
+        "voir_facture": "Voir la facture",
         "voir_plus": "Voir plus d'annonces ({n} restantes)",
         "votre_objet": "C'est votre objet."
     },
