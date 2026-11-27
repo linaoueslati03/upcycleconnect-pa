@@ -1,4 +1,4 @@
-const API_BASE_URL = "http://localhost:8081/api";
+const API_BASE_URL = `${location.protocol}//${location.hostname}:8081/api`;
 const LOCALES_URL = "/assets/locales";
 const LANGUE_PAR_DEFAUT = "fr";
 
