@@ -54,8 +54,11 @@ services:
       DB_NAME: ${DB_NAME:-upcycleconnect}
       ONESIGNAL_APP_ID: ${ONESIGNAL_APP_ID:-}
       ONESIGNAL_REST_API_KEY: ${ONESIGNAL_REST_API_KEY:-}
-      # Paiements : « simulation » tant que Stripe n'est pas branché (voir README, « Brancher Stripe »)
-      PAIEMENT_FOURNISSEUR: ${PAIEMENT_FOURNISSEUR:-simulation}
+     # Paiement Stripe
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:8082}
+
       DOSSIER_TRADUCTIONS: /traductions
     volumes:
       - ./front/assets/locales:/traductions

@@ -24,18 +24,37 @@ demarrerApp({
     },
 
     mounted() {
-        this.charger();
+        Promise.resolve(this.charger()).then(() => {
+            const params = new URLSearchParams(window.location.search);
+    
+            // Le client a annulé depuis Stripe Checkout.
+            if (
+                params.get("stripe") === "cancel"
+                && this.commande?.statut === "en_attente"
+            ) {
+                this.annuler();
+            }
+        });
+    
         this.minuteur = setInterval(() => {
             this.maintenant = Date.now();
-            const enAttente = this.commande?.statut === "en_attente";
-            // Expiration de la réservation, ou retour de Stripe en attente du webhook (vérifié toutes les 3 s)
-            if (enAttente && (new Date(this.commande.date_expiration) <= this.maintenant
-                || (this.commande.fournisseur !== "simulation" && Math.floor(this.maintenant / 1000) % 3 === 0))) {
+    
+            const enAttente =
+                this.commande?.statut === "en_attente";
+    
+            if (
+                enAttente &&
+                (
+                    new Date(this.commande.date_expiration)
+                        <= this.maintenant
+                    ||
+                    Math.floor(this.maintenant / 1000) % 3 === 0
+                )
+            ) {
                 this.charger();
             }
         }, 1000);
     },
-
     unmounted() {
         clearInterval(this.minuteur);
     },
@@ -76,8 +95,25 @@ demarrerApp({
 
         async payer() {
             this.enCours = true;
-            await this.appel(`/commandes/${this.commande.id}/payer-simulation`, { method: "POST" });
-            this.enCours = false;
+        
+            try {
+                const reponse = await this.appel(
+                    `/commandes/${this.commande.id}`,
+                    { method: "GET" }
+                );
+        
+                const urlPaiement = reponse.url_paiement;
+        
+                if (!urlPaiement) {
+                    throw new Error("URL de paiement Stripe introuvable");
+                }
+        
+                window.location.href = urlPaiement;
+        
+            } catch (erreur) {
+                console.error("Erreur de redirection Stripe :", erreur);
+                this.enCours = false;
+            }
         },
 
         async annuler() {
