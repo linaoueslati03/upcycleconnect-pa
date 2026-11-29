@@ -208,6 +208,16 @@ Pour le développement local, utiliser Stripe CLI :
 
 ```bash
 stripe listen --forward-to localhost:8081/api/stripe/webhook --events checkout.session.completed,checkout.session.expired,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed
+```
+
+Sans installer la Stripe CLI, la même commande passe par Docker (`host.docker.internal` = la machine hôte, où tourne l'API) :
+
+```bash
+docker run --rm -it stripe/stripe-cli listen --api-key sk_test_... --forward-to host.docker.internal:8081/api/stripe/webhook
+```
+
+La commande affiche `whsec_...` : à copier dans `STRIPE_WEBHOOK_SECRET` du `.env`, puis relancer l'API (`docker compose up -d --build api`). Carte de test : `4242 4242 4242 4242`, date future, CVC au choix.
+
 ## Organisation Git
 
 - `main` : version stable, modifiée uniquement par Pull Request
