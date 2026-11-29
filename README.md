@@ -175,23 +175,39 @@ Tant que Stripe n'est pas branché, `PAIEMENT_FOURNISSEUR=simulation` (valeur pa
 
 CO2 évité = poids de chaque objet récupéré × facteur de son matériau. Le particulier indique le matériau et un poids approximatif à la demande de dépôt, le salarié peut corriger le poids à la validation. Les facteurs (kg CO2e évités par kg réemployé) sont modifiables par l'admin (page Catégories) et sourcés : ADEME Base Carbone n° 20907 (bois/mobilier), 26729 (acier), 26741 (verre), 20836 (plastique), et Refashion, bilan environnemental 2026 (textile). C'est une estimation, présentée comme telle aux professionnels.
 
-### Brancher Stripe
+### Stripe Checkout (mode test)
 
-Tout le reste est déjà en place, seules ces étapes manquent :
+Les paiements UpcycleConnect utilisent exclusivement Stripe Checkout.
 
-1. Créer un compte Stripe (mode test) et mettre dans `.env` : `STRIPE_SECRET_KEY=sk_test_…`, `STRIPE_WEBHOOK_SECRET=whsec_…` et `PAIEMENT_FOURNISSEUR=stripe` (déclarer les deux clés dans `docker-compose.yml`, comme OneSignal).
-2. Ajouter la librairie : `go get github.com/stripe/stripe-go/v82` (dans `api/`).
-3. Dans `urlPaiement()` (`commandes.go`), cas `"stripe"` : créer une session **Stripe Checkout** (mode `payment`, montant `c.Montant` en centimes, libellé `c.Libelle`, `metadata.commande_id`, `success_url` et `cancel_url` vers `/espace/paiement?commande=ID`, expiration égale à `c.DateExpiration`), enregistrer l'identifiant de session dans `commandes.reference_externe`, renvoyer `session.URL`.
-4. Créer la route `POST /api/stripe/webhook` : vérifier la signature avec `STRIPE_WEBHOOK_SECRET`, puis
-   - `checkout.session.completed` → `s.confirmerCommande(commandeID, idDuPaiementStripe)` ;
-   - `checkout.session.expired` → `s.annulerCommande(commandeID, "expiree")`.
+#### Configuration
 
-   `confirmerCommande` ne crée jamais de second paiement si Stripe renvoie le même événement.
-5. Abonnement et campagnes : pour un prélèvement **mensuel** automatique, utiliser le mode `subscription` de Checkout et l'événement `invoice.paid` pour enregistrer chaque mois un paiement (`enregistrerPaiement`) ; aujourd'hui seul le premier mois est payé.
-6. Tester en local avec la Stripe CLI : `stripe listen --forward-to localhost:8081/api/stripe/webhook`, et la carte de test `4242 4242 4242 4242` (date future, CVC au choix).
+Dans `.env` :
 
-La page `/espace/paiement` sert alors de page de retour : elle affiche le résultat de la commande (le bouton de démonstration disparaît, car `payer-simulation` refuse les commandes Stripe).
+- `STRIPE_SECRET_KEY=sk_test_...`
+- `STRIPE_WEBHOOK_SECRET=whsec_...`
+- `FRONTEND_URL=http://localhost:8082`
 
+Les variables Stripe sont transmises au conteneur API via `docker-compose.yml`.
+
+#### Parcours de paiement
+
+Lorsqu'une commande est créée :
+
+1. L'API crée la commande.
+2. L'API crée une session Stripe Checkout.
+3. L'utilisateur est redirigé vers Stripe.
+4. Stripe transmet l'événement au webhook `/api/stripe/webhook`.
+5. Le webhook vérifie la signature, le montant et la devise.
+6. La commande est confirmée par `confirmerCommande()`.
+7. Le paiement, la facture et les notifications sont enregistrés.
+8. Le service acheté est activé.
+
+#### Webhook local
+
+Pour le développement local, utiliser Stripe CLI :
+
+```bash
+stripe listen --forward-to localhost:8081/api/stripe/webhook --events checkout.session.completed,checkout.session.expired,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed
 ## Organisation Git
 
 - `main` : version stable, modifiée uniquement par Pull Request

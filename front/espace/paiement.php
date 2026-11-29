@@ -23,30 +23,28 @@ $titrePage = "paiement.titre";
 
             <section v-if="commande" class="carte carte-paiement" :class="'paiement-' + commande.statut">
 
-                <!-- En attente : récapitulatif et paiement -->
-                <!-- Retour de Stripe : on attend la confirmation (webhook) -->
-                <div v-if="commande.statut === 'en_attente' && commande.fournisseur !== 'simulation'" class="resultat-paiement">
+                <div v-if="commande.statut === 'en_attente'">
                     <p>{{ $t('paiement.confirmation_en_cours') }}</p>
                 </div>
 
                 <template v-else-if="commande.statut === 'en_attente'">
-                    <p class="bandeau-demo" role="note">
-                        <strong>{{ $t('paiement.demo_titre') }}</strong> {{ $t('paiement.demo_texte') }}
-                    </p>
-                    <h2>{{ $t('paiement.recapitulatif') }}</h2>
-                    <dl class="recapitulatif-paiement">
-                        <dt>{{ $t('paiement.article') }}</dt><dd>{{ $t('paiement.type.' + commande.type) }} : {{ commande.libelle }}</dd>
-                        <dt>{{ $t('paiement.montant') }}</dt><dd class="montant-paiement">{{ formaterPrix(commande.montant) }}</dd>
-                    </dl>
-                    <p class="discret">{{ $t('paiement.reserve.' + commande.type, { temps: tempsRestant }) }}</p>
-                    <div class="form-buttons">
-                        <button class="button-submit bouton-payer" :disabled="enCours" @click="payer">
-                            {{ enCours ? $t('paiement.en_cours') : $t('paiement.payer', { montant: formaterPrix(commande.montant) }) }}
-                        </button>
-                        <button class="button-draft" :disabled="enCours" @click="annuler">{{ $t('commun.annuler') }}</button>
-                    </div>
+                        <h2>{{ $t('paiement.recapitulatif') }}</h2>
+                        <dl class="recapitulatif-paiement">
+                            <dt>{{ $t('paiement.article') }}</dt>
+                            <dd>{{ $t('paiement.type.' + commande.type) }} : {{ commande.libelle }}</dd>
+                            <dt>{{ $t('paiement.montant') }}</dt>
+                            <dd class="montant-paiement">{{ formaterPrix(commande.montant) }}</dd>
+                        </dl>
+                        <p class="discret">{{ $t('paiement.reserve.' + commande.type, { temps: tempsRestant }) }}</p>
+                        <div class="form-buttons">
+                            <button class="button-submit bouton-payer" :disabled="enCours" @click="payer">
+                                {{ enCours ? $t('paiement.en_cours') : $t('paiement.payer', { montant: formaterPrix(commande.montant) }) }}
+                            </button>
+                            <button class="button-draft" :disabled="enCours" @click="annuler">
+                                {{ $t('commun.annuler') }}
+                            </button>
+                        </div>
                 </template>
-
                 <!-- Payée -->
                 <template v-else-if="commande.statut === 'payee'">
                     <div class="resultat-paiement">

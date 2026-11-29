@@ -5,30 +5,25 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"time"
+
+	"github.com/stripe/stripe-go/v82"
+	"github.com/stripe/stripe-go/v82/checkout/session"
 )
 
-// Achats : payer une formation, acheter un objet mis en vente.
+// Achats : paiement des formations, objets, abonnements et campagnes publicitaires via Stripe Checkout.
 //
-// Parcours :
-//  1. POST /api/commandes crée une commande « en attente » (l'objet est réservé, la place de formation est
-//     retenue pendant 30 minutes) et renvoie l'adresse de la page de paiement ;
-//  2. le paiement est confirmé → confirmerCommande() : inscription payée ou objet cédé, paiement enregistré
-//     avec enregistrerPaiement(), facture PDF archivée, notifications ;
-//  3. ou il est abandonné → annulerCommande() : l'objet redevient disponible.
-//
-// Tant que Stripe n'est pas branché, le paiement est SIMULÉ (variable PAIEMENT_FOURNISSEUR absente ou
-// « simulation ») : la page de paiement est /espace/paiement, avec un bouton « Payer » de démonstration.
-// Pour brancher Stripe (voir README, « Brancher Stripe ») :
-//   - urlPaiement() crée une session Stripe Checkout et renvoie son adresse (reference_externe = id de session) ;
-//   - un webhook « checkout.session.completed » appelle confirmerCommande(id, id_du_paiement_stripe) ;
-//   - l'annulation (cancel_url) et l'expiration de la session appellent annulerCommande().
-// Rien d'autre n'est à changer.
+// Le paiement est confirmé exclusivement par le webhook Stripe, qui appelle confirmerCommande().
+// Les réservations restent actives pendant 25 heures, durée maximale d'une session Checkout.
 
-const dureeReservation = 30 * time.Minute
+const (
+	dureeReservationStripe = 25 * time.Hour
+)
 
 var designationsCommande = map[string]string{
 	"formation":  "Formation",
@@ -84,21 +79,79 @@ func scannerCommande(ligne interface{ Scan(...any) error }, c *Commande) error {
 		&c.Fournisseur, &c.DateCreation, &c.DateExpiration, &c.DatePaiement)
 }
 
-func fournisseurPaiement() string {
-	if f := os.Getenv("PAIEMENT_FOURNISSEUR"); f != "" {
-		return f
-	}
-	return "simulation"
-}
+// Crée une session Stripe Checkout pour une commande.
+func urlPaiement(c Commande) (string, string, error) {
+	stripe.Key = os.Getenv("STRIPE_SECRET_KEY")
 
-// Adresse où le navigateur est envoyé pour payer.
-func urlPaiement(c Commande) (string, error) {
-	switch c.Fournisseur {
-	case "simulation":
-		return fmt.Sprintf("/espace/paiement?commande=%d", c.ID), nil
-	default:
-		return "", fmt.Errorf("le paiement par %s n'est pas encore branché", c.Fournisseur)
+	if stripe.Key == "" {
+		return "", "", errors.New(
+			"STRIPE_SECRET_KEY n'est pas configurée",
+		)
 	}
+
+	baseURL := os.Getenv("FRONTEND_URL")
+
+	if baseURL == "" {
+		baseURL = "http://localhost:8082"
+	}
+
+	successURL := fmt.Sprintf(
+		"%s/espace/paiement?commande=%d&stripe=success",
+		baseURL,
+		c.ID,
+	)
+
+	cancelURL := fmt.Sprintf(
+		"%s/espace/paiement?commande=%d&stripe=cancel",
+		baseURL,
+		c.ID,
+	)
+
+	montantCentimes := int64(math.Round(c.Montant * 100))
+
+	params := &stripe.CheckoutSessionParams{
+		Mode: stripe.String(
+			string(stripe.CheckoutSessionModePayment),
+		),
+
+		SuccessURL: stripe.String(successURL),
+		CancelURL:  stripe.String(cancelURL),
+
+		ClientReferenceID: stripe.String(
+			strconv.Itoa(c.ID),
+		),
+
+		LineItems: []*stripe.CheckoutSessionLineItemParams{
+			{
+				Quantity: stripe.Int64(1),
+				PriceData: &stripe.CheckoutSessionLineItemPriceDataParams{
+					Currency:   stripe.String(string(stripe.CurrencyEUR)),
+					UnitAmount: stripe.Int64(montantCentimes),
+					ProductData: &stripe.CheckoutSessionLineItemPriceDataProductDataParams{
+						Name:        stripe.String(c.Libelle),
+						Description: stripe.String("Commande UpcycleConnect"),
+					},
+				},
+			},
+		},
+	}
+
+	// Permet de retrouver la commande dans le webhook Stripe.
+	params.AddMetadata(
+		"commande_id",
+		strconv.Itoa(c.ID),
+	)
+
+	sessionStripe, err := session.New(params)
+
+	if err != nil {
+		return "", "", fmt.Errorf(
+			"création de la session Stripe impossible : %w",
+			err,
+		)
+	}
+
+	return sessionStripe.URL, sessionStripe.ID, nil
 }
 
 // Libère les réservations dont le délai de paiement est dépassé (appelé avant de lister ou de commander).
@@ -133,6 +186,7 @@ func (s *Serveur) gererCreationCommande(w http.ResponseWriter, r *http.Request) 
 		envoyerErreur(w, http.StatusBadRequest, "corps de requête JSON invalide")
 		return
 	}
+
 	switch {
 	case entree.Type == "formation" && role != roleParticulier:
 		envoyerErreur(w, http.StatusForbidden, "seuls les particuliers peuvent s'inscrire à une formation")
@@ -147,9 +201,10 @@ func (s *Serveur) gererCreationCommande(w http.ResponseWriter, r *http.Request) 
 		envoyerErreur(w, http.StatusBadRequest, "type invalide (formation, vente, abonnement ou publicite attendu)")
 		return
 	}
+
 	switch entree.Type {
 	case "abonnement":
-		// Un abonnement par professionnel : la référence est le professionnel lui-même
+		// Un abonnement par professionnel : la référence est le professionnel lui-même.
 		entree.ReferenceID = utilisateurID
 	case "publicite":
 		entree.ReferenceID = 0
@@ -167,20 +222,37 @@ func (s *Serveur) gererCreationCommande(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	// Une commande déjà en cours pour le même achat est reprise telle quelle (double clic, retour arrière…)
+	// Réutilise une commande encore en attente pour éviter les doublons (double-clic / retour arrière).
 	var c Commande
 	if entree.Type == "publicite" {
-		err = scannerCommande(tx.QueryRow(`SELECT `+prefixer(colonnesCommande, "c.")+` FROM commandes c
+		err = scannerCommande(tx.QueryRow(`SELECT `+prefixer(colonnesCommande, "c.")+`
+			FROM commandes c
 			JOIN campagnes_publicitaires cp ON cp.id = c.reference_id
-			WHERE c.utilisateur_id = $1 AND c.type = 'publicite' AND c.statut = 'en_attente'
-			  AND cp.cible_type = $2 AND cp.cible_id = $3 AND cp.montant_mensuel = $4`,
+			WHERE c.utilisateur_id = $1
+			  AND c.type = 'publicite'
+			  AND c.statut = 'en_attente'
+			  AND cp.cible_type = $2
+			  AND cp.cible_id = $3
+			  AND cp.montant_mensuel = $4`,
 			utilisateurID, entree.CibleType, entree.CibleID, entree.Montant), &c)
 	} else {
-		err = scannerCommande(tx.QueryRow(`SELECT `+colonnesCommande+` FROM commandes
-			WHERE utilisateur_id = $1 AND type = $2 AND reference_id = $3 AND statut = 'en_attente'`,
+		err = scannerCommande(tx.QueryRow(`SELECT `+colonnesCommande+`
+			FROM commandes
+			WHERE utilisateur_id = $1
+			  AND type = $2
+			  AND reference_id = $3
+			  AND statut = 'en_attente'
+			  AND date_expiration > now()
+			ORDER BY date_creation DESC
+			LIMIT 1`,
 			utilisateurID, entree.Type, entree.ReferenceID), &c)
 	}
+
 	if err == nil {
+		if err := tx.Commit(); err != nil {
+			envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
+			return
+		}
 		s.repondreCommande(w, http.StatusOK, c)
 		return
 	}
@@ -209,29 +281,63 @@ func (s *Serveur) gererCreationCommande(w http.ResponseWriter, r *http.Request) 
 	}
 
 	err = scannerCommande(tx.QueryRow(`
-		INSERT INTO commandes (utilisateur_id, type, reference_id, libelle, montant, fournisseur, date_expiration)
-		VALUES ($1, $2, $3, $4, $5, $6, now() + $7::interval)
+		INSERT INTO commandes (
+			utilisateur_id, type, reference_id, libelle, montant, fournisseur, date_expiration
+		)
+		VALUES ($1, $2, $3, $4, $5, 'stripe', now() + $6::interval)
 		RETURNING `+colonnesCommande,
-		utilisateurID, entree.Type, entree.ReferenceID, libelle, montant, fournisseurPaiement(),
-		fmt.Sprintf("%d seconds", int(dureeReservation.Seconds())),
+		utilisateurID, entree.Type, entree.ReferenceID, libelle, montant,
+		fmt.Sprintf("%d seconds", int(dureeReservationStripe.Seconds())),
 	), &c)
-	if err == nil {
-		err = tx.Commit()
-	}
 	if err != nil {
+		envoyerErreur(w, http.StatusInternalServerError, "impossible de créer la commande")
+		return
+	}
+	if err := tx.Commit(); err != nil {
 		envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
 		return
 	}
+
 	s.repondreCommande(w, http.StatusCreated, c)
 }
 
-func (s *Serveur) repondreCommande(w http.ResponseWriter, code int, c Commande) {
-	url, err := urlPaiement(c)
+func (s *Serveur) repondreCommande(
+	w http.ResponseWriter,
+	code int,
+	c Commande,
+) {
+	url, referenceExterne, err := urlPaiement(c)
+
 	if err != nil {
-		envoyerErreur(w, http.StatusServiceUnavailable, err.Error())
+		envoyerErreur(
+			w,
+			http.StatusServiceUnavailable,
+			err.Error(),
+		)
 		return
 	}
-	envoyerJSON(w, code, map[string]any{"commande": c, "url_paiement": url})
+
+	// Enregistre l'identifiant de session Stripe.
+	_, err = s.db.Exec(`
+        UPDATE commandes
+        SET reference_externe = $1
+        WHERE id = $2
+          AND statut = 'en_attente'
+    `, referenceExterne, c.ID)
+
+	if err != nil {
+		envoyerErreur(
+			w,
+			http.StatusInternalServerError,
+			"impossible d'enregistrer la session de paiement",
+		)
+		return
+	}
+
+	envoyerJSON(w, code, map[string]any{
+		"commande":     c,
+		"url_paiement": url,
+	})
 }
 
 // Vérifie qu'une formation payante peut être achetée ; renvoie un code HTTP d'erreur sinon.
@@ -301,11 +407,12 @@ func verifierAchatObjet(tx *sql.Tx, utilisateurID, annonceID int) (string, float
 // Lit une commande en vérifiant qu'elle appartient à la personne connectée (ou que c'est un admin).
 func (s *Serveur) commandeDeLaRequete(w http.ResponseWriter, r *http.Request) (Commande, bool) {
 	var c Commande
-	utilisateurID, role := s.roleConnecte(r)
+	utilisateurID, _ := s.roleConnecte(r)
 	if utilisateurID == 0 {
 		envoyerErreur(w, http.StatusUnauthorized, "non authentifié")
 		return c, false
 	}
+
 	id, err := idDepuisChemin(r)
 	if err != nil {
 		envoyerErreur(w, http.StatusBadRequest, "id invalide")
@@ -315,8 +422,13 @@ func (s *Serveur) commandeDeLaRequete(w http.ResponseWriter, r *http.Request) (C
 		envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
 		return c, false
 	}
-	err = scannerCommande(s.db.QueryRow(`SELECT `+colonnesCommande+` FROM commandes WHERE id = $1`, id), &c)
-	if errors.Is(err, sql.ErrNoRows) || (err == nil && c.UtilisateurID != utilisateurID && role != roleAdministrateur) {
+
+	// Une commande ne peut être consultée que par son acheteur.
+	err = scannerCommande(s.db.QueryRow(
+		`SELECT `+colonnesCommande+` FROM commandes WHERE id = $1 AND utilisateur_id = $2`,
+		id, utilisateurID,
+	), &c)
+	if errors.Is(err, sql.ErrNoRows) {
 		envoyerErreur(w, http.StatusNotFound, "commande introuvable")
 		return c, false
 	}
@@ -324,9 +436,12 @@ func (s *Serveur) commandeDeLaRequete(w http.ResponseWriter, r *http.Request) (C
 		envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
 		return c, false
 	}
+
 	var facture sql.NullInt64
-	if err := s.db.QueryRow("SELECT id FROM documents WHERE type_document = 'facture' AND commande_id = $1 LIMIT 1", c.ID).
-		Scan(&facture); err == nil {
+	if err := s.db.QueryRow(
+		"SELECT id FROM documents WHERE type_document = 'facture' AND commande_id = $1 LIMIT 1",
+		c.ID,
+	).Scan(&facture); err == nil {
 		v := int(facture.Int64)
 		c.FactureID = &v
 	}
@@ -339,58 +454,107 @@ func (s *Serveur) gererDetailCommande(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// Paiement de démonstration : n'existe que tant que Stripe n'est pas branché.
-func (s *Serveur) gererPaiementSimule(w http.ResponseWriter, r *http.Request) {
+func (s *Serveur) gererAnnulationCommande(
+	w http.ResponseWriter,
+	r *http.Request,
+) {
 	c, ok := s.commandeDeLaRequete(w, r)
+
 	if !ok {
 		return
 	}
+
 	utilisateurID, _ := s.roleConnecte(r)
-	if c.Fournisseur != "simulation" || c.UtilisateurID != utilisateurID {
-		envoyerErreur(w, http.StatusForbidden, "paiement simulé indisponible pour cette commande")
+
+	if c.UtilisateurID != utilisateurID {
+		envoyerErreur(
+			w,
+			http.StatusForbidden,
+			"vous ne pouvez pas annuler cette commande",
+		)
 		return
 	}
-	reference, err := genererCodeDepot(8)
+
+	if c.Statut != "en_attente" {
+		envoyerErreur(
+			w,
+			http.StatusConflict,
+			"cette commande n'est plus en attente",
+		)
+		return
+	}
+
+	// Expire d'abord la session Checkout côté Stripe.
+	stripe.Key = os.Getenv("STRIPE_SECRET_KEY")
+
+	if stripe.Key == "" {
+		envoyerErreur(
+			w,
+			http.StatusServiceUnavailable,
+			"configuration Stripe manquante",
+		)
+		return
+	}
+
+	var referenceExterne string
+
+	err := s.db.QueryRow(`
+        SELECT reference_externe
+        FROM commandes
+        WHERE id = $1
+    `, c.ID).Scan(&referenceExterne)
+
+	if err != nil || referenceExterne == "" {
+		envoyerErreur(
+			w,
+			http.StatusConflict,
+			"session Stripe introuvable, vérifiez le statut du paiement",
+		)
+		return
+	}
+
+	// Ferme la session Checkout côté Stripe.
+	_, err = session.Expire(
+		referenceExterne,
+		nil,
+	)
+
 	if err != nil {
-		envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
+		// Si la session est déjà payée ou ne peut être expirée,
+		// on ne libère pas la commande.
+		envoyerErreur(
+			w,
+			http.StatusConflict,
+			"impossible de fermer la session Stripe, vérifiez le paiement",
+		)
 		return
 	}
-	s.repondreConfirmation(w, r, c.ID, "sim_"+reference)
-}
 
-func (s *Serveur) repondreConfirmation(w http.ResponseWriter, r *http.Request, id int, reference string) {
-	_, err := s.confirmerCommande(id, reference)
-	switch {
-	case errors.Is(err, errCommandeIntrouvable):
-		envoyerErreur(w, http.StatusNotFound, err.Error())
-		return
-	case errors.Is(err, errCommandeTerminee), errors.Is(err, errCommandeExpiree):
-		envoyerErreur(w, http.StatusConflict, err.Error())
-		return
-	case err != nil:
-		envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
+	// Annulation de la commande dans UpcycleConnect
+	// uniquement après fermeture de la session Stripe.
+	err = s.annulerCommande(c.ID, "annulee")
+
+	if errors.Is(err, errCommandeTerminee) {
+		envoyerErreur(
+			w,
+			http.StatusConflict,
+			err.Error(),
+		)
 		return
 	}
+
+	if err != nil {
+		envoyerErreur(
+			w,
+			http.StatusInternalServerError,
+			"erreur serveur",
+		)
+		return
+	}
+
 	s.gererDetailCommande(w, r)
 }
 
-func (s *Serveur) gererAnnulationCommande(w http.ResponseWriter, r *http.Request) {
-	c, ok := s.commandeDeLaRequete(w, r)
-	if !ok {
-		return
-	}
-	if err := s.annulerCommande(c.ID, "annulee"); errors.Is(err, errCommandeTerminee) {
-		envoyerErreur(w, http.StatusConflict, err.Error())
-		return
-	} else if err != nil {
-		envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
-		return
-	}
-	s.gererDetailCommande(w, r)
-}
-
-// Confirme une commande payée. Rappeler deux fois avec la même commande ne fait rien de plus
-// (Stripe peut envoyer le même webhook plusieurs fois).
 func (s *Serveur) confirmerCommande(id int, referenceExterne string) (Commande, error) {
 	var c Commande
 	tx, err := s.db.Begin()
@@ -406,6 +570,21 @@ func (s *Serveur) confirmerCommande(id int, referenceExterne string) (Commande, 
 	if err != nil {
 		return c, err
 	}
+
+	// N'accepte que la session Checkout actuellement associée à cette commande.
+	// Cela empêche une ancienne session (remplacée lors d'une nouvelle tentative)
+	// de valider la commande.
+	var sessionEnregistree sql.NullString
+	if err := tx.QueryRow(
+		"SELECT reference_externe FROM commandes WHERE id = $1",
+		id,
+	).Scan(&sessionEnregistree); err != nil {
+		return c, err
+	}
+	if !sessionEnregistree.Valid || sessionEnregistree.String == "" || sessionEnregistree.String != referenceExterne {
+		return c, errCommandeTerminee
+	}
+
 	if c.Statut == "payee" {
 		return c, nil
 	}
@@ -589,9 +768,6 @@ func (s *Serveur) genererFacture(commandeID int) (int, error) {
 
 	numero := fmt.Sprintf("F-%d-%06d", c.DatePaiement.Year(), c.ID)
 	moyen := "Carte bancaire (Stripe)"
-	if c.Fournisseur == "simulation" {
-		moyen = "Paiement simulé (mode démonstration, aucun débit réel)"
-	}
 	lignes := []string{
 		"Facture n° " + numero,
 		"Date : " + c.DatePaiement.Format("02/01/2006 15:04"),
