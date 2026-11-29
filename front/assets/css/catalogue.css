@@ -1,4 +1,4 @@
-/* Catalogue des particuliers (espace/catalogue.php), présenté comme un agenda.
+/* Catalogue des particuliers (espace/catalogue.php, après style.css et espace.css), présenté comme un agenda.
    Une couleur par type, partout sur la page : formation en vert, atelier en brun, événement en bleu.
    Étiquettes rectangulaires, pas d'icônes décoratives (même charte que l'accueil et le forum). */
 
@@ -241,6 +241,7 @@
     background: var(--bordure);
 }
 
+/* Contour de focus visible au clavier sur tous les éléments interactifs du catalogue */
 .catalogue :is(.onglets-catalogue button, .etiquettes-filtres button, .etiquettes-filtres select, .session, .fermer-fiche):focus-visible {
     outline: 3px solid #8295ae;
     outline-offset: 2px;
@@ -255,6 +256,7 @@
     align-items: start;
 }
 
+/* Grand écran : quand une session est choisie, la fiche occupe une colonne à droite de l'agenda */
 @media (min-width: 1200px) {
     .mise-en-page-catalogue.avec-fiche {
         grid-template-columns: minmax(0, 1fr) 360px;
@@ -623,7 +625,8 @@
     text-align: center;
 }
 
-/* Hors grand écran : la fiche s'ouvre en plein écran par-dessus la liste */
+/* Hors grand écran : la fiche devient un panneau fixé à droite, par-dessus la liste
+   (pleine largeur sur téléphone) ; z-index 50 pour passer au-dessus des sessions */
 @media (max-width: 1199px) {
     .fiche-session {
         position: fixed;

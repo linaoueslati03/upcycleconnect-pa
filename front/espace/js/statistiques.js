@@ -1,7 +1,19 @@
-// Statistiques et impact des professionnels (Premium, contrôlé par l'API) :
-// objets récupérés, poids réemployé, CO2 évité estimé (poids × facteur sourcé du matériau),
-// achats, stocks disponibles en temps réel par site, alertes de collecte.
+/**
+ * @file Application Vue de la page « Statistiques » (espace/statistiques.php), réservée aux professionnels.
+ * Statistiques et impact (offre Premium, contrôlée par l'API) : objets récupérés, poids réemployé,
+ * CO2 évité estimé (poids × facteur sourcé du matériau), achats, stocks disponibles en temps réel par site,
+ * alertes de collecte. Un compte Freemium reçoit un refus 403 et voit l'offre Premium à la place.
+ * Les graphiques sont dessinés avec Chart.js (chargé par statistiques.php).
+ * Routes API appelées : GET /api/categories, GET /api/conteneurs, GET /api/pro/statistiques,
+ * GET /api/pro/abonnement, GET et POST /api/pro/alertes, DELETE /api/pro/alertes/{id},
+ * POST /api/commandes (abonnement, via demarrerAchat).
+ */
 
+/**
+ * Couleur de chaque matériau (par code de catégorie) dans le graphique en anneau ;
+ * un matériau absent de la table est affiché en gris.
+ * @type {Object<string, string>}
+ */
 const COULEURS_MATERIAU = {
     bois: "#8D6E63",
     metal: "#607D8B",
@@ -9,9 +21,28 @@ const COULEURS_MATERIAU = {
     verre: "#81C784",
     plastique: "#F9A825",
 };
+
+/**
+ * Crée un formulaire d'alerte vide (tous matériaux, tous sites, sans mot-clé).
+ * @returns {Object}
+ */
 const alerteVide = () => ({ categorie_id: null, site: "", mot_cle: "" });
+
+/**
+ * Graphiques Chart.js déjà dessinés, par nom, pour pouvoir les détruire avant de les redessiner.
+ * Gardés hors des données Vue : un objet Chart rendu réactif par Vue ne fonctionne pas correctement.
+ * @type {Map<string, Chart>}
+ */
 const graphiquesStats = new Map();
 
+/**
+ * Dessine (ou redessine) un graphique dans le canvas « graphique-<nom> » ; l'ancien graphique
+ * du même nom est détruit d'abord, sinon Chart.js refuse de réutiliser le canvas.
+ * Les dates et nombres suivent la langue de l'utilisateur.
+ * @param {string} nom - Nom du graphique (« mois » ou « materiaux »).
+ * @param {Object} config - Configuration Chart.js (type, données, options).
+ * @returns {void}
+ */
 function dessinerStat(nom, config) {
     graphiquesStats.get(nom)?.destroy();
     const canvas = document.getElementById(`graphique-${nom}`);
@@ -22,7 +53,16 @@ function dessinerStat(nom, config) {
     graphiquesStats.set(nom, new Chart(canvas, config));
 }
 
+/**
+ * Application Vue de la page, créée et montée sur #app par demarrerApp (api.js)
+ * une fois le menu filtré selon le rôle et les traductions chargées.
+ */
 demarrerApp({
+    /**
+     * État de la page : `stats` reste null tant que les statistiques ne sont pas chargées,
+     * `estFreemium` affiche l'offre Premium, `prixPremium` est remplacé par le prix renvoyé par l'API.
+     * @returns {Object}
+     */
     data() {
         return {
             stats: null,
@@ -41,6 +81,10 @@ demarrerApp({
     },
 
     computed: {
+        /**
+         * Regroupe les objets disponibles par site de conteneur, avec le total et le détail par matériau.
+         * @returns {Array<{site: string, total: number, materiaux: Array<Object>}>}
+         */
         stocksParSite() {
             const sites = new Map();
             for (const d of this.stats.disponibles) {
@@ -55,6 +99,12 @@ demarrerApp({
         },
     },
 
+    /**
+     * Règle la police et la couleur par défaut des graphiques, charge les catégories actives
+     * et les sites de conteneurs (pour le formulaire d'alerte), puis les statistiques.
+     * @async
+     * @returns {Promise<void>}
+     */
     async mounted() {
         Chart.defaults.font.family = "Inter, sans-serif";
         Chart.defaults.color = "#4a5160";
@@ -68,26 +118,56 @@ demarrerApp({
         this.charger();
     },
 
+    /**
+     * Méthodes de la page ; formaterPrix et formaterDate viennent de outils.js.
+     */
     methods: {
         formaterPrix,
         formaterDate,
 
+        /**
+         * Formate un montant en euros ; contrairement à formaterPrix, un montant nul affiche « 0 € » et non « Gratuit ».
+         * @param {number} montant - Montant en euros.
+         * @returns {string}
+         */
         formaterMontant(montant) {
             return Number(montant).toLocaleString(langueCourante(), { style: "currency", currency: "EUR" });
         },
 
+        /**
+         * Formate un nombre selon la langue de l'utilisateur.
+         * @param {number} nombre - Nombre à formater.
+         * @param {number} [decimales=0] - Nombre maximal de décimales.
+         * @returns {string}
+         */
         formaterNombre(nombre, decimales = 0) {
             return Number(nombre).toLocaleString(langueCourante(), { maximumFractionDigits: decimales });
         },
 
+        /**
+         * Formate un poids en kg, avec une décimale en dessous de 10 kg.
+         * @param {number} kg - Poids.
+         * @returns {string}
+         */
         formaterKg(kg) {
             return `${this.formaterNombre(kg, kg < 10 ? 1 : 0)} kg`;
         },
 
+        /**
+         * Nom traduit d'un matériau (le libellé enregistré sert de repli sans traduction).
+         * @param {{code: string, libelle: string}} m - Catégorie de matériau.
+         * @returns {string}
+         */
         nomMateriau(m) {
             return t("categorie." + m.code, m.libelle);
         },
 
+        /**
+         * Charge les statistiques. Un refus 403 signifie un compte Freemium : la page affiche alors l'offre
+         * Premium avec son prix. Sinon, charge les alertes et dessine les graphiques une fois le DOM mis à jour.
+         * @async
+         * @returns {Promise<void>}
+         */
         async charger() {
             const reponse = await appelerApi("/pro/statistiques");
             if (reponse.status === 403) {
@@ -107,6 +187,11 @@ demarrerApp({
             this.$nextTick(() => this.dessiner());
         },
 
+        /**
+         * Souscrit l'abonnement premium via le paiement Stripe (demarrerAchat, outils.js).
+         * @async
+         * @returns {Promise<void>}
+         */
         async passerPremium() {
             this.achatEnCours = true;
             const erreur = await demarrerAchat("abonnement", 0);
@@ -116,6 +201,12 @@ demarrerApp({
             }
         },
 
+        /**
+         * Dessine les deux graphiques : par mois, barres du nombre d'objets et courbe du CO2 évité
+         * sur deux axes verticaux distincts ; par matériau, anneau du CO2 évité (matériaux sans CO2 exclus).
+         * Les mois « AAAA-MM » sont lus en UTC pour ne pas glisser au mois précédent selon le fuseau.
+         * @returns {void}
+         */
         dessiner() {
             const mois = this.stats.par_mois;
             const kg = (v) => this.formaterKg(v);
@@ -162,6 +253,11 @@ demarrerApp({
             });
         },
 
+        /**
+         * Charge les alertes de collecte du professionnel.
+         * @async
+         * @returns {Promise<void>}
+         */
         async chargerAlertes() {
             const reponse = await appelerApi("/pro/alertes");
             if (reponse.ok) {
@@ -169,6 +265,11 @@ demarrerApp({
             }
         },
 
+        /**
+         * Résumé lisible d'une alerte : matériau, site et mot-clé éventuel, séparés par « · ».
+         * @param {Object} a - Alerte.
+         * @returns {string}
+         */
         descriptionAlerte(a) {
             const morceaux = [];
             const categorie = this.categories.find((c) => c.id === a.categorie_id);
@@ -180,6 +281,10 @@ demarrerApp({
             return morceaux.join(" · ");
         },
 
+        /**
+         * Ouvre le formulaire vide de création d'alerte.
+         * @returns {void}
+         */
         ouvrirAlerte() {
             this.formulaireAlerte = alerteVide();
             this.erreurAlerte = "";
@@ -187,6 +292,11 @@ demarrerApp({
             this.alerteOuverte = true;
         },
 
+        /**
+         * Crée une alerte de collecte puis recharge la liste.
+         * @async
+         * @returns {Promise<void>}
+         */
         async enregistrerAlerte() {
             this.erreurAlerte = "";
             const reponse = await appelerApi("/pro/alertes", { method: "POST", body: JSON.stringify(this.formulaireAlerte) });
@@ -199,6 +309,12 @@ demarrerApp({
             this.chargerAlertes();
         },
 
+        /**
+         * Supprime une alerte et la retire de la liste sans recharger (un échec est silencieux).
+         * @async
+         * @param {Object} alerte - Alerte à supprimer.
+         * @returns {Promise<void>}
+         */
         async supprimerAlerte(alerte) {
             const reponse = await appelerApi(`/pro/alertes/${alerte.id}`, { method: "DELETE" });
             if (reponse.ok) {

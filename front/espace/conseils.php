@@ -1,4 +1,16 @@
 <?php
+/**
+ * Conseils d'upcycling (articles).
+ *
+ * Tout le monde lit les conseils publiés (recherche, filtre par catégorie, lecture dans une carte à droite).
+ * Le salarié voit en plus ses propres articles et peut en rédiger ou en modifier (brouillon ou publication).
+ *
+ * Rôles autorisés : particulier, salarié.
+ * Le contrôle du rôle dans le navigateur vient de espace/inclus/espace.php ; l'API vérifie aussi le rôle.
+ * Données : GET /api/conseils, GET /api/salaries/conseils, POST /api/conseils, PUT /api/conseils/{id}.
+ *
+ * @see js/conseils.js
+ */
 require "inclus/espace.php";
 $titrePage = "nav.conseils";
 ?>
@@ -20,6 +32,7 @@ $titrePage = "nav.conseils";
                 <button v-if="roleConnecte() === 'salarie'" class="btn-primary" @click="nouvelArticle">{{ $t('salaries.articles.creer') }}</button>
             </div>
 
+            <!-- Salarié : ses articles et le formulaire de rédaction -->
             <section v-if="roleConnecte() === 'salarie'" class="section">
                 <h2>{{ $t('salaries.articles.titre') }}</h2>
                 <p v-if="erreurArticle && !formulaireVisible" class="erreur">{{ erreurArticle }}</p>
@@ -66,6 +79,7 @@ $titrePage = "nav.conseils";
                 </div>
             </section>
 
+            <!-- Recherche et filtre par catégorie -->
             <div class="barre-filtres">
                 <div class="form-group">
                     <label for="recherche">{{ $t('commun.rechercher') }}</label>
@@ -83,6 +97,7 @@ $titrePage = "nav.conseils";
             <p v-if="erreur" class="erreur">{{ erreur }}</p>
             <p v-if="!erreur && conseilsFiltres.length === 0" class="discret">{{ $t('conseils.aucun') }}</p>
 
+            <!-- Conseils publiés et lecture de l'article choisi -->
             <div class="deux-colonnes">
                 <div class="grille">
                     <div v-for="c in conseilsFiltres" :key="c.id" class="carte carte-cliquable"

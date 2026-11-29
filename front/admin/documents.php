@@ -1,4 +1,14 @@
 <?php
+/**
+ * Back-office : documents PDF archivés et codes de dépôt.
+ *
+ * Onglet « documents » : recherche, ouverture et téléchargement des PDF générés par l'API (contrats,
+ * attestations, factures…) et création d'un contrat ou d'un document administratif.
+ * Onglet « codes » : codes de dépôt des conteneurs. L'onglet actif est repris de l'adresse (?onglet=).
+ * Accès : administrateur uniquement (admin/inclus/espace.php) ; l'API refuse aussi ces routes aux autres rôles.
+ *
+ * @see js/documents.js
+ */
 require "inclus/espace.php";
 $titrePage = "nav.documents";
 ?>

@@ -1,4 +1,15 @@
 <?php
+/**
+ * Back-office : finances de la plateforme sur une période choisie.
+ *
+ * Onglets : synthèse, transactions, abonnements premium, campagnes publicitaires, charges (ajout et
+ * suppression) et paramètres (taux de commission et prix mensuel de l'abonnement premium).
+ * Les bornes des champs des paramètres (5 à 10 %, 15 à 30 €) sont aussi contrôlées par l'API.
+ * Accès : administrateur uniquement (admin/inclus/espace.php) ; l'API refuse aussi ces routes aux autres rôles.
+ * Scripts : js/periode.js (outils de période, chargé avant) puis js/finances.js.
+ *
+ * @see js/finances.js
+ */
 require "inclus/espace.php";
 $titrePage = "nav.finances";
 ?>
@@ -19,6 +30,7 @@ $titrePage = "nav.finances";
                 <h1>{{ $t('admin.finances.titre') }}</h1>
             </div>
 
+            <!-- Choix de la période -->
             <form class="filtres-utilisateurs periode-finances" @submit.prevent="appliquerPeriode">
                 <div class="form-group">
                     <label for="debut">{{ $t('commun.date_debut') }}</label>
@@ -63,6 +75,7 @@ $titrePage = "nav.finances";
                 </button>
             </div>
 
+            <!-- Onglet : synthèse -->
             <template v-if="onglet === 'synthese' && resume">
                 <section class="carte section-categories">
                     <h2>{{ $t('admin.finances.par_source') }}</h2>
@@ -110,6 +123,7 @@ $titrePage = "nav.finances";
                 </section>
             </template>
 
+            <!-- Onglet : transactions -->
             <section v-if="onglet === 'transactions'" class="carte section-categories">
                 <div class="filtres-utilisateurs">
                     <select v-model="filtresPaiements.source" @change="filtrerPaiements" :aria-label="$t('admin.finances.source_colonne')">
@@ -162,6 +176,7 @@ $titrePage = "nav.finances";
                 </div>
             </section>
 
+            <!-- Onglet : abonnements premium -->
             <section v-if="onglet === 'abonnements'" class="carte section-categories">
                 <h2>{{ $t('admin.finances.abonnements_premium') }}</h2>
                 <p v-if="abonnements.length === 0">{{ $t('admin.finances.aucun_abonnement') }}</p>
@@ -191,6 +206,7 @@ $titrePage = "nav.finances";
                 </table>
             </section>
 
+            <!-- Onglet : campagnes publicitaires -->
             <section v-if="onglet === 'publicite'" class="carte section-categories">
                 <h2>{{ $t('admin.finances.campagnes') }}</h2>
                 <p v-if="campagnes.length === 0">{{ $t('admin.finances.aucune_campagne') }}</p>
@@ -225,6 +241,7 @@ $titrePage = "nav.finances";
                 </table>
             </section>
 
+            <!-- Onglet : charges -->
             <div v-if="onglet === 'charges'" class="mise-en-page-admin">
                 <section class="carte">
                     <div class="entete-carte">
@@ -256,6 +273,7 @@ $titrePage = "nav.finances";
 
             </div>
 
+            <!-- Fenêtre modale : ajouter une charge -->
             <fenetre-modale :ouverte="chargeOuverte" :titre="$t('admin.finances.ajouter_charge')" @fermer="chargeOuverte = false">
                     <form @submit.prevent="ajouterCharge">
                         <div class="form-group">
@@ -284,6 +302,7 @@ $titrePage = "nav.finances";
                     </form>
             </fenetre-modale>
 
+            <!-- Onglet : paramètres -->
             <section v-if="onglet === 'parametres' && parametres" class="carte section-categories">
                 <h2>{{ $t('admin.finances.onglet.parametres') }}</h2>
                 <p class="discret">{{ $t('admin.finances.explication_parametres') }}</p>
@@ -296,6 +315,7 @@ $titrePage = "nav.finances";
                 <p class="discret">{{ $t('admin.finances.derniere_modification', { date: formaterDate(parametres.date_modification) }) }}</p>
             </section>
 
+            <!-- Fenêtre modale : taux de commission et prix premium -->
             <fenetre-modale :ouverte="parametresOuverts" :titre="$t('admin.finances.onglet.parametres')" @fermer="parametresOuverts = false">
                 <form @submit.prevent="enregistrerParametres">
                     <div class="form-group">

@@ -1,4 +1,19 @@
 <?php
+/**
+ * Mon compte : profil et réglages du membre connecté.
+ *
+ * Profil (nom, prénom, e-mail, langue), mot de passe (changement obligatoire après un mot de passe temporaire),
+ * test des notifications, relance du tutoriel et documents PDF de l'utilisateur. Pour un professionnel en plus :
+ * entreprise (SIRET, adresse) et abonnement (passage en premium, résiliation).
+ *
+ * Rôles autorisés : particulier, professionnel, salarié.
+ * Le contrôle du rôle dans le navigateur vient de espace/inclus/espace.php ; l'API vérifie aussi le rôle.
+ * Données : GET et PUT /api/moi, GET /api/langues, PUT /api/moi/mot-de-passe, GET /api/moi/documents,
+ * POST /api/moi/notifications/test, PUT /api/pro/entreprise, GET /api/pro/abonnement,
+ * POST /api/pro/abonnement/resilier.
+ *
+ * @see js/mon-compte.js
+ */
 require "inclus/espace.php";
 $titrePage = "nav.mon_compte";
 ?>
@@ -21,6 +36,7 @@ $titrePage = "nav.mon_compte";
 
             <p v-if="motDePasseObligatoire" class="erreur">{{ $t('compte.changement_obligatoire') }}</p>
 
+            <!-- Profil et réglages (entreprise et abonnement pour un professionnel) -->
             <div class="deux-colonnes">
 
                 <div class="carte">
@@ -86,9 +102,9 @@ $titrePage = "nav.mon_compte";
                         <template v-if="abonnement.abonnement === 'premium'">
                             <p><span class="badge-premium">Premium</span></p>
                             <dl v-if="abonnement.date_debut" class="fiche-profil">
-                                <dt>{{ $t('compte.abonnement.depuis') }}</dt><dd>{{ formaterDateDocument(abonnement.date_debut) }}</dd>
+                                <dt>{{ $t('compte.abonnement.depuis') }}</dt><dd>{{ formaterDate(abonnement.date_debut) }}</dd>
                                 <dt>{{ $t('compte.abonnement.montant') }}</dt><dd>{{ formaterPrix(abonnement.montant_mensuel) }} / {{ $t('compte.abonnement.mois') }}</dd>
-                                <dt>{{ $t('compte.abonnement.echeance') }}</dt><dd>{{ formaterDateDocument(abonnement.prochaine_echeance) }}</dd>
+                                <dt>{{ $t('compte.abonnement.echeance') }}</dt><dd>{{ formaterDate(abonnement.prochaine_echeance) }}</dd>
                             </dl>
                             <button class="button-draft" @click="resiliationOuverte = true">{{ $t('compte.abonnement.resilier') }}</button>
                         </template>
@@ -108,6 +124,7 @@ $titrePage = "nav.mon_compte";
 
             </div>
 
+            <!-- Mes documents PDF -->
             <section class="carte mes-documents" id="mes-documents">
                 <h2>{{ $t('compte.documents.titre') }}</h2>
                 <p class="discret">{{ $t('compte.documents.explication') }}</p>
@@ -118,7 +135,7 @@ $titrePage = "nav.mon_compte";
                         <img src="../assets/img/documents.svg" alt="" aria-hidden="true">
                         <div class="infos-document">
                             <strong>{{ d.titre }}</strong>
-                            <span class="discret">{{ $t('admin.documents.type.' + d.type_document) }} · {{ formaterDateDocument(d.date_creation) }}</span>
+                            <span class="discret">{{ $t('admin.documents.type.' + d.type_document) }} · {{ formaterDate(d.date_creation) }}</span>
                         </div>
                         <div class="actions-document">
                             <button class="lien-action" @click="ouvrirDocument(d)">{{ $t('admin.documents.ouvrir') }}</button>
@@ -128,6 +145,7 @@ $titrePage = "nav.mon_compte";
                 </ul>
             </section>
 
+            <!-- Fenêtre modale : modifier le profil -->
             <fenetre-modale :ouverte="profilOuvert" :titre="$t('compte.profil')" @fermer="profilOuvert = false">
                 <form @submit.prevent="enregistrerProfil">
                     <div class="form-group">
@@ -156,6 +174,7 @@ $titrePage = "nav.mon_compte";
                 </form>
             </fenetre-modale>
 
+            <!-- Fenêtre modale : entreprise (SIRET, adresse) -->
             <fenetre-modale :ouverte="entrepriseOuverte" :titre="$t('compte.entreprise.titre')" @fermer="entrepriseOuverte = false">
                 <form @submit.prevent="enregistrerEntreprise">
                     <div class="form-group">
@@ -175,6 +194,7 @@ $titrePage = "nav.mon_compte";
                 </form>
             </fenetre-modale>
 
+            <!-- Fenêtre modale : confirmer la résiliation de l'abonnement -->
             <fenetre-modale :ouverte="resiliationOuverte" :titre="$t('compte.abonnement.resilier')" @fermer="resiliationOuverte = false">
                 <p>{{ $t('compte.abonnement.resilier_confirmation') }}</p>
                 <div class="form-buttons">
@@ -183,6 +203,7 @@ $titrePage = "nav.mon_compte";
                 </div>
             </fenetre-modale>
 
+            <!-- Fenêtre modale : changer le mot de passe -->
             <fenetre-modale :ouverte="motDePasseOuvert" :titre="$t('compte.changer_mot_de_passe')" @fermer="motDePasseOuvert = false">
                 <form @submit.prevent="changerMotDePasse">
                     <p v-if="motDePasseObligatoire" class="erreur">{{ $t('compte.changement_obligatoire') }}</p>

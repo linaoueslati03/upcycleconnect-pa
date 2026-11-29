@@ -10,8 +10,13 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
+// longueurMotDePasseTemporaire est la longueur des mots de passe générés lors d'une
+// réinitialisation.
 const longueurMotDePasseTemporaire = 16
 
+// famillesCaracteres liste les familles de caractères des mots de passe temporaires :
+// majuscules, minuscules, chiffres et symboles. Les caractères faciles à confondre
+// (I, O, l, 0, 1) sont exclus pour que le mot de passe puisse être recopié sans erreur.
 var famillesCaracteres = []string{
 	"ABCDEFGHJKLMNPQRSTUVWXYZ",
 	"abcdefghijkmnopqrstuvwxyz",
@@ -19,8 +24,11 @@ var famillesCaracteres = []string{
 	"!@#$%&*?-+",
 }
 
+// errUtilisateurIntrouvable est renvoyée quand l'utilisateur à réinitialiser n'existe pas.
 var errUtilisateurIntrouvable = errors.New("utilisateur introuvable")
 
+// caractereAuHasard tire un caractère de alphabet avec le générateur cryptographique
+// crypto/rand (et non math/rand, prévisible).
 func caractereAuHasard(alphabet string) (byte, error) {
 	position, err := rand.Int(rand.Reader, big.NewInt(int64(len(alphabet))))
 	if err != nil {
@@ -29,6 +37,12 @@ func caractereAuHasard(alphabet string) (byte, error) {
 	return alphabet[position.Int64()], nil
 }
 
+// genererMotDePasseTemporaire crée un mot de passe de longueurMotDePasseTemporaire
+// caractères contenant au moins un caractère de chaque famille de [famillesCaracteres].
+//
+// Un caractère de chaque famille est d'abord placé, le reste est tiré parmi toutes les
+// familles, puis le tout est mélangé (mélange de Fisher-Yates) pour que les premiers
+// caractères ne suivent pas toujours l'ordre des familles.
 func genererMotDePasseTemporaire() (string, error) {
 	tousLesCaracteres := ""
 	motDePasse := make([]byte, 0, longueurMotDePasseTemporaire)
@@ -59,6 +73,12 @@ func genererMotDePasseTemporaire() (string, error) {
 	return string(motDePasse), nil
 }
 
+// reinitialiserMotDePasse remplace le mot de passe de l'utilisateur par un mot de passe
+// temporaire et renvoie ce dernier en clair (il n'est stocké que haché).
+//
+// Dans une même transaction, l'utilisateur est obligé de changer de mot de passe à sa
+// prochaine connexion et toutes ses sessions sont supprimées, ce qui le déconnecte partout.
+// Elle renvoie [errUtilisateurIntrouvable] si l'identifiant n'existe pas.
 func (s *Serveur) reinitialiserMotDePasse(utilisateurID int) (string, error) {
 	motDePasse, err := genererMotDePasseTemporaire()
 	if err != nil {
@@ -94,9 +114,15 @@ func (s *Serveur) reinitialiserMotDePasse(utilisateurID int) (string, error) {
 	return motDePasse, nil
 }
 
+// ReinitialiserMotDePasseParEmail réinitialise le mot de passe du compte qui porte cet
+// e-mail et renvoie le mot de passe temporaire. Elle sert à la commande en ligne
+//
+//	api reinitialiser-mot-de-passe <email>
+//
+// (voir cmd/api/main.go), utile par exemple si plus aucun administrateur ne peut se connecter.
 func (s *Serveur) ReinitialiserMotDePasseParEmail(email string) (string, error) {
 	var utilisateurID int
-	err := s.db.QueryRow("SELECT id FROM utilisateurs WHERE email = $1", email).Scan(&utilisateurID)
+	err := s.db.QueryRow("SELECT id FROM utilisateurs WHERE lower(email) = $1", normaliserEmail(email)).Scan(&utilisateurID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", errUtilisateurIntrouvable
 	}
@@ -106,6 +132,12 @@ func (s *Serveur) ReinitialiserMotDePasseParEmail(email string) (string, error) 
 	return s.reinitialiserMotDePasse(utilisateurID)
 }
 
+// gererReinitialisationMotDePasse traite PUT /api/utilisateurs/{id}/mot-de-passe,
+// réservée aux administrateurs. Elle renvoie {"mot_de_passe_temporaire": …} à transmettre
+// à l'utilisateur ; 404 si l'utilisateur n'existe pas.
+//
+// Un administrateur ne peut pas réinitialiser son propre mot de passe par cette route
+// (400) : il doit passer par « Mon compte », qui exige l'ancien mot de passe.
 func (s *Serveur) gererReinitialisationMotDePasse(w http.ResponseWriter, r *http.Request) {
 	adminID, ok := s.exigerRole(w, r, roleAdministrateur)
 	if !ok {

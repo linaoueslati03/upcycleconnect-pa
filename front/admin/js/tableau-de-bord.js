@@ -1,3 +1,18 @@
+/**
+ * @file Tableau de bord de l'administration, page admin/tableau-de-bord.php (réservée aux
+ * administrateurs). Utilise periodeRaccourci de periode.js (chargé avant) et Chart.js.
+ * Affiche, pour la période choisie, les indicateurs financiers et d'activité comparés à la
+ * période précédente de même durée, les éléments en attente de traitement et trois graphiques
+ * (finances par mois, activité par mois, revenus par source).
+ *
+ * Route API appelée : GET /api/admin/tableau-de-bord?debut=…&fin=….
+ */
+
+/**
+ * Palette des graphiques (couleurs de la charte du site).
+ *
+ * @type {Object<string, string>}
+ */
 const COULEURS_TABLEAU = {
     vert: "#2E7D32",
     vertClair: "#81C784",
@@ -8,6 +23,11 @@ const COULEURS_TABLEAU = {
     marron: "#8D6E63",
     rouge: "#c62828",
 };
+/**
+ * Couleur de chaque source de revenu dans le graphique en anneau.
+ *
+ * @type {Object<string, string>}
+ */
 const COULEUR_SOURCE = {
     abonnement: COULEURS_TABLEAU.vert,
     vente: COULEURS_TABLEAU.vertClair,
@@ -16,13 +36,28 @@ const COULEUR_SOURCE = {
     atelier: COULEURS_TABLEAU.bleuClair,
     evenement: COULEURS_TABLEAU.marron,
 };
-// Pour les charges, une hausse est une mauvaise nouvelle : la couleur de l'évolution est inversée.
+/**
+ * Indicateurs financiers comparés à la période précédente. Pour les charges, une hausse
+ * est une mauvaise nouvelle : la couleur de l'évolution est inversée (hausseNegative).
+ *
+ * @type {Array<Object>}
+ */
 const KPI_FINANCES = [
     { cle: "revenus" },
     { cle: "charges", hausseNegative: true },
     { cle: "resultat" },
 ];
+/**
+ * Clés des indicateurs d'activité renvoyés par l'API.
+ *
+ * @type {Array<string>}
+ */
 const KPI_ACTIVITE = ["nouveaux_acteurs", "acteurs_actifs", "annonces", "depots", "inscriptions"];
+/**
+ * Éléments en attente de traitement, avec la page de l'administration où les traiter.
+ *
+ * @type {Array<Object>}
+ */
 const A_TRAITER = [
     { cle: "offres_a_valider", lien: "validations" },
     { cle: "annonces_a_valider", lien: "annonces" },
@@ -30,8 +65,21 @@ const A_TRAITER = [
     { cle: "signalements", lien: "moderation" },
     { cle: "conteneurs_maintenance", lien: "conteneurs" },
 ];
+/**
+ * Graphiques Chart.js déjà dessinés, par nom, pour pouvoir les détruire avant de les redessiner.
+ *
+ * @type {Map<string, Object>}
+ */
 const graphiquesTableau = new Map();
 
+/**
+ * Dessine (ou redessine) un graphique dans le canevas id="graphique-{nom}". L'ancien graphique
+ * est détruit d'abord, sans quoi Chart.js refuse de réutiliser le canevas. Les options
+ * communes (langue, taille adaptative) sont ajoutées à celles de la configuration.
+ *
+ * @param {string} nom - Nom du graphique ("finances", "activite" ou "sources").
+ * @param {Object} config - Configuration Chart.js (type, data, options).
+ */
 function dessinerGraphique(nom, config) {
     graphiquesTableau.get(nom)?.destroy();
     const canvas = document.getElementById(`graphique-${nom}`);
@@ -43,6 +91,12 @@ function dessinerGraphique(nom, config) {
 }
 
 demarrerApp({
+    /**
+     * État de la page : période (30 derniers jours par défaut), raccourcis proposés et actif,
+     * données du tableau de bord, erreur et numéro de la dernière requête.
+     *
+     * @returns {Object} État réactif initial.
+     */
     data() {
         return {
             periode: periodeRaccourci("30_jours"),
@@ -55,6 +109,12 @@ demarrerApp({
     },
 
     computed: {
+        /**
+         * Cartes des indicateurs financiers avec leur évolution, plus le revenu mensuel récurrent
+         * (abonnements et campagnes actifs), qui n'a pas d'évolution.
+         *
+         * @returns {Array<Object>}
+         */
         kpiFinances() {
             const { actuel, precedent } = this.tableau;
             return [
@@ -73,6 +133,11 @@ demarrerApp({
             ];
         },
 
+        /**
+         * Cartes des indicateurs d'activité avec leur évolution.
+         *
+         * @returns {Array<Object>}
+         */
         kpiActivite() {
             const { actuel, precedent } = this.tableau;
             return KPI_ACTIVITE.map((cle) => ({
@@ -82,15 +147,28 @@ demarrerApp({
             }));
         },
 
+        /**
+         * Éléments à traiter avec leur nombre.
+         *
+         * @returns {Array<Object>}
+         */
         elementsATraiter() {
             return A_TRAITER.map((element) => ({ ...element, nombre: this.tableau.a_traiter[element.cle] }));
         },
 
+        /**
+         * Nombre total d'éléments en attente de traitement.
+         *
+         * @returns {number}
+         */
         totalATraiter() {
             return this.elementsATraiter.reduce((total, element) => total + element.nombre, 0);
         },
     },
 
+    /**
+     * Met en évidence le raccourci qui correspond aux dates saisies (aucun si la période est personnalisée).
+     */
     watch: {
         periode: {
             deep: true,
@@ -104,6 +182,9 @@ demarrerApp({
         },
     },
 
+    /**
+     * Règle la police et la couleur par défaut des graphiques puis charge le tableau de bord.
+     */
     mounted() {
         Chart.defaults.font.family = "Inter, sans-serif";
         Chart.defaults.color = "#4a5160";
@@ -111,33 +192,72 @@ demarrerApp({
     },
 
     methods: {
+        /**
+         * Met en forme un montant en euros selon la langue de l'interface.
+         *
+         * @param {number} montant - Montant en euros.
+         * @returns {string}
+         */
         formaterMontant(montant) {
             return montant.toLocaleString(langueCourante(), { style: "currency", currency: "EUR" });
         },
 
+        /**
+         * Met en forme un nombre selon la langue de l'interface.
+         *
+         * @param {number} nombre - Nombre à afficher.
+         * @returns {string}
+         */
         formaterNombre(nombre) {
             return nombre.toLocaleString(langueCourante());
         },
 
+        /**
+         * Met en forme une date AAAA-MM-JJ, interprétée en UTC pour éviter un décalage d'un jour.
+         *
+         * @param {string} date - Date au format AAAA-MM-JJ.
+         * @returns {string}
+         */
         formaterDate(date) {
             return new Date(`${date}T00:00:00Z`).toLocaleDateString(langueCourante(), {
                 day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
             });
         },
 
+        /**
+         * Met en forme un mois en abrégé pour les axes des graphiques (ex. « mars 26 »).
+         *
+         * @param {string} mois - Mois au format AAAA-MM.
+         * @returns {string}
+         */
         formaterMois(mois) {
             return new Date(`${mois}-01T00:00:00Z`).toLocaleDateString(langueCourante(), {
                 month: "short", year: "2-digit", timeZone: "UTC",
             });
         },
 
+        /**
+         * Met en forme le mois d'une date en toutes lettres (ex. « mars 2026 »).
+         *
+         * @param {string} date - Date au format AAAA-MM-JJ.
+         * @returns {string}
+         */
         formaterMoisDate(date) {
             return new Date(`${date}T00:00:00Z`).toLocaleDateString(langueCourante(), {
                 month: "long", year: "numeric", timeZone: "UTC",
             });
         },
 
-        // Évolution par rapport à la période précédente de même durée
+        /**
+         * Calcule l'évolution d'un indicateur par rapport à la période précédente de même durée,
+         * arrondie au pour cent. La classe "positive" ou "negative" tient compte de hausseNegative.
+         *
+         * @param {number} actuel - Valeur de la période choisie.
+         * @param {number} precedent - Valeur de la période précédente.
+         * @param {boolean} hausseNegative - Vrai si une hausse est une mauvaise nouvelle (charges).
+         * @returns {?Object} Flèche, texte, description accessible et classe CSS ; null si la valeur
+         *   précédente est nulle (pas de pourcentage calculable).
+         */
         evolution(actuel, precedent, hausseNegative) {
             if (!precedent) {
                 return null;
@@ -158,11 +278,23 @@ demarrerApp({
             };
         },
 
+        /**
+         * Applique une période prédéfinie et recharge le tableau de bord.
+         *
+         * @param {string} raccourci - Nom du raccourci (voir periodeRaccourci).
+         */
         choisirRaccourci(raccourci) {
             this.periode = periodeRaccourci(raccourci);
             this.charger();
         },
 
+        /**
+         * Charge le tableau de bord de la période puis dessine les graphiques une fois le DOM
+         * mis à jour. Seule la dernière requête lancée est prise en compte.
+         *
+         * @async
+         * @returns {Promise<void>}
+         */
         async charger() {
             this.erreur = "";
             const numero = ++this.numeroRequete;
@@ -186,6 +318,10 @@ demarrerApp({
             }
         },
 
+        /**
+         * Dessine les trois graphiques : finances par mois (barres de revenus et charges, courbe
+         * du résultat), activité par mois (courbes) et revenus par source (anneau, sources à zéro exclues).
+         */
         dessiner() {
             const t = this.tableau;
             const euros = (valeur) => this.formaterMontant(valeur);

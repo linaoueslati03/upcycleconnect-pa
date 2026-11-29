@@ -1,4 +1,19 @@
 <?php
+/**
+ * Dépôts d'objets en conteneur ; le contenu de la page dépend du rôle connecté.
+ *
+ * Particulier : demande de dépôt (objet, matériau, poids approximatif, conteneur) et suivi avec les codes.
+ * Salarié : validation des demandes (avec correction du poids) puis confirmation du dépôt.
+ * Professionnel : récupération d'un objet déposé en saisissant ou scannant son code-barre.
+ * Les codes-barres (Code 128) sont dessinés avec la bibliothèque JsBarcode.
+ *
+ * Rôles autorisés : particulier, salarié, professionnel.
+ * Le contrôle du rôle dans le navigateur vient de espace/inclus/espace.php ; l'API vérifie aussi le rôle.
+ * Données : GET /api/moi/depots, POST /api/depots, PUT /api/depots/{id}/statut, GET /api/conteneurs,
+ * GET /api/categories, GET /api/pro/depots/code-barre/{code}.
+ *
+ * @see js/depots.js
+ */
 require "inclus/espace.php";
 $titrePage = "nav.depots";
 ?>
@@ -21,6 +36,7 @@ $titrePage = "nav.depots";
                 <button v-if="roleConnecte() === 'professionnel'" class="btn-primary" @click="ouvrirScanner">{{ $t('depots.pro.scanner') }}</button>
             </div>
 
+            <!-- Particulier : suivi de ses dépôts et demande de dépôt -->
             <div v-if="roleConnecte() === 'particulier'">
                 <p v-if="confirmation && !demandeOuverte" class="succes">{{ $t('depots.demande_envoyee') }}</p>
                 <div>
@@ -56,6 +72,7 @@ $titrePage = "nav.depots";
                         </div>
                     </section>
 
+                    <!-- Fenêtre modale : nouvelle demande de dépôt -->
                     <fenetre-modale :ouverte="demandeOuverte" :titre="$t('depots.demander')" @fermer="demandeOuverte = false">
                         <p class="discret">{{ $t('depots.explication') }}</p>
 
@@ -103,6 +120,7 @@ $titrePage = "nav.depots";
                 </div>
             </div>
 
+            <!-- Salarié : demandes à valider et dépôts à confirmer -->
             <div v-if="roleConnecte() === 'salarie'">
                 <div class="filtres">
                     <button v-for="filtre in filtres" :key="filtre.valeur"
@@ -136,6 +154,7 @@ $titrePage = "nav.depots";
                 </div>
             </div>
 
+            <!-- Professionnel : récupération d'un objet par son code-barre -->
             <div v-if="roleConnecte() === 'professionnel'">
                 <section class="carte">
                     <h2>{{ $t('depots.pro.titre') }}</h2>

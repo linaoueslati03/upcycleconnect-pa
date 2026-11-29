@@ -14,7 +14,7 @@ import (
 	"github.com/lib/pq"
 )
 
-// Annonces de don ou de vente d'objets (sujet : « dépôt d'une annonce (avec possibilité de vente) »,
+// Ce fichier gère les annonces de don ou de vente d'objets (sujet : « dépôt d'une annonce (avec possibilité de vente) »,
 // « annonce validée par le service administratif », « filtres de recherche avancés par type, localisation
 // et projet potentiel »).
 //
@@ -29,6 +29,14 @@ import (
 // - « Mes objets » (?mes_objets=true) : ce que la personne a réservé, reçu ou acheté (acheteur_id), avec la
 //   facture d'un achat. Elle est notifiée quand le donneur lui remet le don et quand son achat est confirmé.
 
+// Constantes des annonces : taille des pages du catalogue, limites de photos et de projets
+// potentiels, et morceaux de SQL réutilisés par plusieurs requêtes :
+//
+//   - colonnesAnnonce : colonnes lues par [scannerAnnonce], dans le même ordre ;
+//   - nomPublicVendeur : le vendeur sous la forme « Prénom N. », pour ne pas exposer son
+//     nom complet aux visiteurs ;
+//   - annonceALaUneSQ : vrai quand une campagne publicitaire active met l'annonce
+//     « À la une ».
 const (
 	annoncesParPage   = 24
 	photosParAnnonce  = 4
@@ -39,15 +47,22 @@ const (
 		WHERE cp.cible_type = 'annonce' AND cp.cible_id = a.id AND cp.statut = 'active')`
 )
 
-// Projets potentiels proposés (mêmes codes que la migration 032 ; noms dans annonces.projets.<code>)
+// projetsPotentiels liste les codes de projets potentiels qu'une annonce peut proposer
+// (mêmes codes que la migration 032 ; les libellés sont dans les traductions
+// annonces.projets.<code>).
 var projetsPotentiels = []string{"meuble", "luminaire", "decoration", "rangement", "jardin", "mode", "jouets", "bricolage"}
 
+// trisAnnonces associe chaque valeur du paramètre tri à sa clause ORDER BY. Passer par
+// cette table évite d'insérer dans le SQL un texte venu de la requête.
 var trisAnnonces = map[string]string{
 	"recentes":  "a.date_creation DESC, a.id DESC",
 	"prix_asc":  "COALESCE(a.prix, 0) ASC, a.date_creation DESC, a.id DESC",
 	"prix_desc": "COALESCE(a.prix, 0) DESC, a.date_creation DESC, a.id DESC",
 }
 
+// Annonce représente une annonce de don ou de vente telle qu'enregistrée dans la table
+// annonces. Type vaut "don" ou "vente" ; Statut vaut en_attente, en_ligne, refusee,
+// reservee ou cedee.
 type Annonce struct {
 	ID                int       `json:"id"`
 	UtilisateurID     int       `json:"utilisateur_id"`
@@ -62,7 +77,9 @@ type Annonce struct {
 	ProjetsPotentiels []string  `json:"projets_potentiels"`
 }
 
-// Une annonce dans une liste : son matériau, son vendeur (nom public), sa première photo
+// AnnonceResume est une annonce telle qu'affichée dans une liste : avec son matériau,
+// le nom public de son vendeur (prénom et initiale), sa première photo et son nombre de
+// photos, et si elle est « À la une ».
 type AnnonceResume struct {
 	Annonce
 	Categorie   *string `json:"categorie"`
@@ -71,13 +88,19 @@ type AnnonceResume struct {
 	Photo       *int    `json:"photo"`
 	NbPhotos    int     `json:"nb_photos"`
 	ALaUne      bool    `json:"a_la_une"`
-	// Mes annonces : la personne qui a réservé mon don (nom et e-mail, pour s'organiser)
+	// ReserveePar n'est rempli que pour le donneur (Mes annonces) et l'administrateur :
+	// nom et e-mail de la personne qui a réservé le don, pour organiser la remise.
 	ReserveePar *string `json:"reservee_par,omitempty"`
-	// Mes objets : « reserve » (don réservé), « recu » (don remis) ou « achete » (vente payée), et la facture
+	// EtatObjet et FactureID ne sont remplis que pour la personne qui a réservé ou acheté
+	// l'objet (Mes objets) : état « reserve » (don réservé), « recu » (don remis) ou
+	// « achete » (vente payée), et identifiant de la facture d'un achat.
 	EtatObjet *string `json:"etat_objet,omitempty"`
 	FactureID *int    `json:"facture_id,omitempty"`
 }
 
+// ListeAnnonces est la réponse du catalogue : une page d'annonces, le nombre total
+// d'annonces qui correspondent aux filtres et la liste des lieux disponibles pour le filtre
+// « lieu ».
 type ListeAnnonces struct {
 	Annonces []AnnonceResume `json:"annonces"`
 	Total    int             `json:"total"`
@@ -86,6 +109,9 @@ type ListeAnnonces struct {
 	Lieux    []string        `json:"lieux"`
 }
 
+// DetailAnnonce est la fiche complète d'une annonce : toutes ses photos, l'ancienneté et le
+// nombre d'annonces en ligne du vendeur, et deux indicateurs pour le lecteur connecté :
+// ReserveeParMoi (il a réservé ce don) et Mienne (il en est l'auteur).
 type DetailAnnonce struct {
 	AnnonceResume
 	Photos            []int     `json:"photos"`
@@ -95,6 +121,8 @@ type DetailAnnonce struct {
 	Mienne            bool      `json:"mienne"`
 }
 
+// AnnonceEntree est le corps JSON attendu pour créer (POST) ou modifier (PUT) une annonce.
+// Statut n'est pris en compte qu'à la modification (voir [statutApresModification]).
 type AnnonceEntree struct {
 	Titre             string   `json:"titre"`
 	Description       string   `json:"description"`
@@ -106,6 +134,9 @@ type AnnonceEntree struct {
 	ProjetsPotentiels []string `json:"projets_potentiels"`
 }
 
+// scannerAnnonce lit une ligne de colonnes [colonnesAnnonce] dans a, puis les colonnes
+// supplémentaires dans autres. Elle accepte un *sql.Row comme un *sql.Rows et convertit
+// les valeurs NULL (prix, catégorie, projets) en nil ou en liste vide.
 func scannerAnnonce(lignes interface{ Scan(...any) error }, a *Annonce, autres ...any) error {
 	var prix sql.NullFloat64
 	var categorieID sql.NullInt64
@@ -127,7 +158,10 @@ func scannerAnnonce(lignes interface{ Scan(...any) error }, a *Annonce, autres .
 	return nil
 }
 
-// Annonces avec leur matériau, leur vendeur, leur première photo et leur mise « À la une »
+// requeteResumesAnnonces est le début de la requête qui lit des [AnnonceResume] : annonces
+// avec leur matériau, leur vendeur, leur première photo et leur mise « À la une ». La
+// dernière colonne, COUNT(*) OVER (), donne le nombre total de lignes avant LIMIT, ce qui
+// évite une seconde requête pour la pagination.
 const requeteResumesAnnonces = `
 	SELECT a.id, a.utilisateur_id, a.titre, a.description, a.type, a.prix, a.categorie_id, a.localisation, a.statut,
 	       a.date_creation, a.projets_potentiels,
@@ -147,7 +181,12 @@ const requeteResumesAnnonces = `
 	JOIN roles r ON r.id = u.role_id
 	LEFT JOIN categories_materiaux c ON c.id = a.categorie_id`
 
-// Lecteur : la personne connectée (0 = visiteur) ; « avecReservation » : afficher qui a réservé mon don.
+// listerResumesAnnonces exécute [requeteResumesAnnonces] avec la condition WHERE et la
+// suite (ORDER BY, LIMIT…) données, et renvoie les annonces et le total de lignes.
+//
+// lecteurID est la personne connectée (0 ou absent pour un visiteur) : si c'est elle qui a
+// réservé ou acheté une annonce, EtatObjet et FactureID sont remplis. avecReservation
+// indique s'il faut renseigner ReserveePar (qui a réservé le don).
 func (s *Serveur) listerResumesAnnonces(condition string, parametres []any, suite string, avecReservation bool, lecteurID ...int) ([]AnnonceResume, int, error) {
 	lignes, err := s.db.Query(requeteResumesAnnonces+" WHERE "+condition+" "+suite, parametres...)
 	if err != nil {
@@ -181,7 +220,9 @@ func (s *Serveur) listerResumesAnnonces(condition string, parametres []any, suit
 	return annonces, total, lignes.Err()
 }
 
-// État d'un objet pour la personne qui l'a réservé ou acheté
+// etatObjet renvoie l'état d'un objet pour la personne qui l'a réservé ou acheté :
+// « reserve » tant qu'il n'est pas cédé, puis « recu » pour un don ou « achete » pour
+// une vente.
 func etatObjet(typeAnnonce, statut string) string {
 	switch {
 	case statut != "cedee":
@@ -193,12 +234,19 @@ func etatObjet(typeAnnonce, statut string) string {
 	}
 }
 
-// Filtres du catalogue, traduits en conditions SQL numérotées à partir de $1
+// filtresAnnonces regroupe les filtres du catalogue des annonces. Un champ vide (ou
+// PrixMax nil) signifie « pas de filtre ».
 type filtresAnnonces struct {
 	Type, Materiau, Projet, Lieu, Recherche string
 	PrixMax                                 *float64
 }
 
+// conditions traduit les filtres en clause WHERE et en paramètres SQL numérotés à partir
+// de $1, dans l'ordre d'ajout. Seules les annonces en ligne sont retenues ; un type autre
+// que "don" ou "vente" est ignoré.
+//
+// La recherche texte utilise le même paramètre pour le titre et la description, et ses
+// caractères spéciaux de LIKE sont échappés (voir echappementLike).
 func (f filtresAnnonces) conditions() (string, []any) {
 	conditions := []string{"a.statut = 'en_ligne'"}
 	parametres := []any{}
@@ -227,8 +275,20 @@ func (f filtresAnnonces) conditions() (string, []any) {
 	return strings.Join(conditions, " AND "), parametres
 }
 
-// GET /api/annonces : catalogue des annonces en ligne (filtres, tri, pages).
-// GET /api/annonces?mine=true : mes annonces (tous statuts) ; ?reservations=true : les dons que j'ai réservés.
+// gererListeAnnonces traite GET /api/annonces, qui a trois usages :
+//
+//   - sans paramètre particulier, ouverte à tous : le catalogue des annonces en ligne
+//     ([ListeAnnonces]), avec filtres (type, materiau, projet, lieu, q, prix_max), tri
+//     (tri=recentes, prix_asc ou prix_desc) et pages de 24 (page) ; les annonces
+//     « À la une » passent en premier ;
+//   - ?mine=true, utilisateur connecté : ses propres annonces, tous statuts, avec la
+//     personne qui a réservé chaque don ;
+//   - ?mes_objets=true, utilisateur connecté : les dons qu'il a réservés ou reçus et les
+//     objets qu'il a achetés.
+//
+// Les deux derniers usages renvoient une simple liste d'[AnnonceResume] et répondent 401
+// sans session valide. Avant toute lecture, les commandes dont le paiement a expiré sont
+// libérées pour que leurs objets redeviennent visibles.
 func (s *Serveur) gererListeAnnonces(w http.ResponseWriter, r *http.Request) {
 	// Les objets réservés dont le paiement n'a pas abouti à temps redeviennent visibles
 	if err := libererCommandesExpirees(s.db); err != nil {
@@ -286,6 +346,8 @@ func (s *Serveur) gererListeAnnonces(w http.ResponseWriter, r *http.Request) {
 	liste := ListeAnnonces{Annonces: annonces, Total: total, Page: page, ParPage: annoncesParPage, Lieux: []string{}}
 
 	// Page au-delà de la dernière : aucune ligne, mais le total reste connu
+	// Page au-delà de la dernière : aucune ligne, donc COUNT(*) OVER () n'a rien renvoyé ;
+	// le total est recalculé à part.
 	if len(annonces) == 0 && page > 1 {
 		if err := s.db.QueryRow(`SELECT COUNT(*) FROM annonces a LEFT JOIN categories_materiaux c ON c.id = a.categorie_id
 			WHERE `+condition, parametres[:n]...).Scan(&liste.Total); err != nil {
@@ -312,8 +374,12 @@ func (s *Serveur) gererListeAnnonces(w http.ResponseWriter, r *http.Request) {
 	envoyerJSON(w, http.StatusOK, liste)
 }
 
-// GET /api/annonces/{id} : l'annonce, ses photos et la carte du vendeur.
-// Une annonce pas encore validée n'est visible que par son auteur et l'administrateur.
+// gererDetailAnnonce traite GET /api/annonces/{id}, ouverte à tous : elle renvoie le
+// [DetailAnnonce] (l'annonce, ses photos et la carte du vendeur).
+//
+// Une annonce pas encore validée (en attente ou refusée) n'est visible que par son auteur
+// et l'administrateur ; pour les autres, la réponse est 404, comme si elle n'existait pas.
+// Seuls l'auteur et l'administrateur voient qui a réservé un don.
 func (s *Serveur) gererDetailAnnonce(w http.ResponseWriter, r *http.Request) {
 	id, err := idDepuisChemin(r)
 	if err != nil {
@@ -369,8 +435,19 @@ func (s *Serveur) gererDetailAnnonce(w http.ResponseWriter, r *http.Request) {
 	envoyerJSON(w, http.StatusOK, detail)
 }
 
+// statutsAnnonceValidee liste les statuts d'une annonce déjà validée par l'administrateur,
+// donc visible publiquement.
 var statutsAnnonceValidee = []string{"en_ligne", "reservee", "cedee"}
 
+// statutApresModification calcule le statut d'une annonce après sa modification par son
+// auteur :
+//
+//   - une annonce cédée le reste ;
+//   - une annonce pas encore validée, ou dont le contenu change, repasse en_attente
+//     (nouvelle validation par l'administrateur) ;
+//   - sinon, le statut demandé est appliqué s'il fait partie de [statutsAnnonceValidee]
+//     (par exemple marquer un don comme cédé), et le statut actuel est gardé dans les
+//     autres cas.
 func statutApresModification(statutAvant, statutDemande string, contenuModifie bool) string {
 	if statutAvant == "cedee" {
 		return "cedee"
@@ -384,6 +461,9 @@ func statutApresModification(statutAvant, statutDemande string, contenuModifie b
 	return statutAvant
 }
 
+// memeContenu indique si l'entrée a le même contenu visible que l'annonce enregistrée
+// (titre, description, type, lieu, prix, catégorie et projets potentiels). Un changement
+// de contenu oblige à revalider l'annonce.
 func memeContenu(a Annonce, e AnnonceEntree) bool {
 	memePrix := (a.Prix == nil && e.Prix == nil) || (a.Prix != nil && e.Prix != nil && *a.Prix == *e.Prix)
 	memeCategorie := (a.CategorieID == nil && e.CategorieID == nil) ||
@@ -393,6 +473,8 @@ func memeContenu(a Annonce, e AnnonceEntree) bool {
 		memesProjets(a.ProjetsPotentiels, e.ProjetsPotentiels)
 }
 
+// memesProjets compare deux listes de projets sans tenir compte de leur ordre. Elle trie
+// des copies pour ne pas modifier les listes reçues.
 func memesProjets(a, b []string) bool {
 	a, b = slices.Clone(a), slices.Clone(b)
 	slices.Sort(a)
@@ -400,6 +482,9 @@ func memesProjets(a, b []string) bool {
 	return slices.Equal(a, b)
 }
 
+// validerAnnonce vérifie les champs d'une annonce : titre obligatoire, type "don" ou
+// "vente", prix strictement positif pour une vente et projets potentiels valides. Elle
+// renvoie le message d'erreur, ou "" si l'annonce est valide.
 func validerAnnonce(entree AnnonceEntree) string {
 	if strings.TrimSpace(entree.Titre) == "" {
 		return "titre obligatoire"
@@ -413,7 +498,9 @@ func validerAnnonce(entree AnnonceEntree) string {
 	return validerProjetsPotentiels(entree.ProjetsPotentiels)
 }
 
-// Projets potentiels : dans la liste proposée, sans doublon, 3 au plus
+// validerProjetsPotentiels vérifie les projets potentiels d'une annonce : codes de
+// [projetsPotentiels] uniquement, sans doublon, projetsParAnnonce au plus. Elle renvoie
+// le message d'erreur, ou "" si la liste est valide.
 func validerProjetsPotentiels(projets []string) string {
 	if len(projets) > projetsParAnnonce {
 		return fmt.Sprintf("%d projets potentiels au plus", projetsParAnnonce)
@@ -428,6 +515,8 @@ func validerProjetsPotentiels(projets []string) string {
 	return ""
 }
 
+// lireAnnonceEntree décode et valide le corps JSON d'une annonce. En cas d'erreur, elle
+// répond elle-même 400 et renvoie false.
 func lireAnnonceEntree(w http.ResponseWriter, r *http.Request) (AnnonceEntree, bool) {
 	var entree AnnonceEntree
 	if err := json.NewDecoder(r.Body).Decode(&entree); err != nil {
@@ -444,6 +533,10 @@ func lireAnnonceEntree(w http.ResponseWriter, r *http.Request) (AnnonceEntree, b
 	return entree, true
 }
 
+// categorieAnnonceUtilisable vérifie que la catégorie de matériau choisie existe et peut
+// être utilisée (voir verifierCategorie) ; la catégorie actuelle de l'annonce reste
+// acceptée même si elle a été désactivée depuis. Une catégorie nil est acceptée. En cas
+// de refus, elle répond elle-même (400 ou 500) et renvoie false.
 func (s *Serveur) categorieAnnonceUtilisable(w http.ResponseWriter, categorieID, categorieActuelle *int) bool {
 	if categorieID == nil {
 		return true
@@ -464,6 +557,10 @@ func (s *Serveur) categorieAnnonceUtilisable(w http.ResponseWriter, categorieID,
 	return true
 }
 
+// gererCreationAnnonce traite POST /api/annonces, réservée aux particuliers, aux
+// professionnels et aux administrateurs (corps [AnnonceEntree]). L'annonce est créée en
+// attente de validation par un administrateur, quel que soit le statut envoyé ; elle est
+// renvoyée avec le code 201.
 func (s *Serveur) gererCreationAnnonce(w http.ResponseWriter, r *http.Request) {
 	utilisateurID, ok := s.exigerRole(w, r, roleParticulier, roleProfessionnel, roleAdministrateur)
 	if !ok {
@@ -493,7 +590,9 @@ func (s *Serveur) gererCreationAnnonce(w http.ResponseWriter, r *http.Request) {
 	envoyerJSON(w, http.StatusCreated, a)
 }
 
-// Lit une annonce et vérifie que la personne connectée en est l'auteur (ou l'administrateur)
+// annonceDuProprietaire lit l'annonce {id} de la route et vérifie que la personne connectée
+// en est l'auteur ou est administrateur. En cas d'échec, elle répond elle-même (401, 400,
+// 404 ou 403) et renvoie false.
 func (s *Serveur) annonceDuProprietaire(w http.ResponseWriter, r *http.Request) (Annonce, bool) {
 	var a Annonce
 	utilisateurID, role := s.roleConnecte(r)
@@ -522,6 +621,12 @@ func (s *Serveur) annonceDuProprietaire(w http.ResponseWriter, r *http.Request) 
 	return a, true
 }
 
+// gererModificationAnnonce traite PUT /api/annonces/{id}, réservée à l'auteur de l'annonce
+// et à l'administrateur (corps [AnnonceEntree]). Le nouveau statut suit
+// [statutApresModification] ; le contenu d'une annonce cédée ne peut plus changer (409).
+//
+// Quand l'annonce passe à « cedee », son auteur gagne pointsAnnonceCedee points dans la
+// même transaction, et la personne qui avait réservé le don est notifiée.
 func (s *Serveur) gererModificationAnnonce(w http.ResponseWriter, r *http.Request) {
 	avant, ok := s.annonceDuProprietaire(w, r)
 	if !ok {
@@ -563,6 +668,8 @@ func (s *Serveur) gererModificationAnnonce(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
+	// Passage à « cédée » : points du donneur ou vendeur, et lecture du bénéficiaire à notifier
+	// après la validation de la transaction.
 	var beneficiaire sql.NullInt64
 	if entree.Statut == "cedee" && avant.Statut != "cedee" {
 		if err := ajouterPointsScore(tx, a.UtilisateurID, pointsAnnonceCedee, "Annonce cédée"); err != nil {
@@ -590,6 +697,8 @@ func (s *Serveur) gererModificationAnnonce(w http.ResponseWriter, r *http.Reques
 	envoyerJSON(w, http.StatusOK, a)
 }
 
+// gererSuppressionAnnonce traite DELETE /api/annonces/{id}, réservée à l'auteur de
+// l'annonce et à l'administrateur.
 func (s *Serveur) gererSuppressionAnnonce(w http.ResponseWriter, r *http.Request) {
 	a, ok := s.annonceDuProprietaire(w, r)
 	if !ok {
@@ -604,8 +713,13 @@ func (s *Serveur) gererSuppressionAnnonce(w http.ResponseWriter, r *http.Request
 
 // ---------- Photos ----------
 
-// POST /api/annonces/{id}/photos : ajoute des photos (4 au plus par annonce). Une annonce déjà publiée
-// repasse en validation (nouveau contenu visible par tous). Impossible sur une annonce réservée ou cédée.
+// gererAjoutPhotosAnnonce traite POST /api/annonces/{id}/photos (formulaire multipart,
+// champ « photos »), réservée à l'auteur de l'annonce et à l'administrateur. Elle ajoute des
+// photos, photosParAnnonce au plus au total (400 au-delà), et renvoie leurs identifiants et
+// le nouveau statut (201).
+//
+// Une annonce déjà publiée repasse en validation, car une photo est un nouveau contenu
+// visible par tous. L'ajout est refusé (409) sur une annonce réservée ou cédée.
 func (s *Serveur) gererAjoutPhotosAnnonce(w http.ResponseWriter, r *http.Request) {
 	a, ok := s.annonceDuProprietaire(w, r)
 	if !ok {
@@ -632,6 +746,8 @@ func (s *Serveur) gererAjoutPhotosAnnonce(w http.ResponseWriter, r *http.Request
 		envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
 		return
 	}
+	// Le nombre de photos déjà enregistrées est compté dans la transaction, pour que la limite
+	// s'applique au total et pas seulement à l'envoi en cours.
 	if existantes+len(photos) > photosParAnnonce {
 		envoyerErreur(w, http.StatusBadRequest, fmt.Sprintf("%d photos au plus par annonce", photosParAnnonce))
 		return
@@ -661,7 +777,10 @@ func (s *Serveur) gererAjoutPhotosAnnonce(w http.ResponseWriter, r *http.Request
 	envoyerJSON(w, http.StatusCreated, map[string]any{"photos": ids, "statut": statut})
 }
 
-// DELETE /api/annonces/{id}/photos/{photo}
+// gererSuppressionPhotoAnnonce traite DELETE /api/annonces/{id}/photos/{photo}, réservée à
+// l'auteur de l'annonce et à l'administrateur. Elle répond 409 si l'annonce est cédée et
+// 404 si la photo n'appartient pas à cette annonce. Retirer une photo ne renvoie pas
+// l'annonce en validation.
 func (s *Serveur) gererSuppressionPhotoAnnonce(w http.ResponseWriter, r *http.Request) {
 	a, ok := s.annonceDuProprietaire(w, r)
 	if !ok {
@@ -688,7 +807,9 @@ func (s *Serveur) gererSuppressionPhotoAnnonce(w http.ResponseWriter, r *http.Re
 	envoyerJSON(w, http.StatusOK, map[string]string{"message": "photo supprimée"})
 }
 
-// GET /api/annonces/photos/{id} : publique pour une annonce validée, sinon réservée à l'auteur et à l'admin
+// gererPhotoAnnonce traite GET /api/annonces/photos/{id} et renvoie le fichier de la photo.
+// La photo est publique (et peut être mise en cache partagé) si son annonce est validée ;
+// sinon seuls l'auteur et l'administrateur la voient, les autres reçoivent 404.
 func (s *Serveur) gererPhotoAnnonce(w http.ResponseWriter, r *http.Request) {
 	id, err := idDepuisChemin(r)
 	if err != nil {
@@ -723,8 +844,14 @@ func (s *Serveur) gererPhotoAnnonce(w http.ResponseWriter, r *http.Request) {
 
 // ---------- Réservation d'un don ----------
 
-// POST /api/annonces/{id}/reserver : un particulier ou un professionnel réserve un don en ligne.
-// Le donneur est notifié et retrouve les coordonnées de la personne dans Mes annonces.
+// gererReservationDon traite POST /api/annonces/{id}/reserver, réservée aux particuliers et
+// aux professionnels : la personne réserve un don en ligne, qui passe en « reservee » avec
+// elle comme acheteur_id. Elle renvoie ensuite le détail de l'annonce (comme
+// [Serveur.gererDetailAnnonce]).
+//
+// Erreurs : 400 si l'annonce est une vente ou son propre don, 404 si elle n'existe pas,
+// 409 si le don n'est plus en ligne. Le donneur est notifié et retrouve les coordonnées
+// de la personne dans Mes annonces.
 func (s *Serveur) gererReservationDon(w http.ResponseWriter, r *http.Request) {
 	utilisateurID, ok := s.exigerRole(w, r, roleParticulier, roleProfessionnel)
 	if !ok {
@@ -745,6 +872,8 @@ func (s *Serveur) gererReservationDon(w http.ResponseWriter, r *http.Request) {
 
 	var donneurID int
 	var titre, typ, statut string
+	// FOR UPDATE verrouille l'annonce jusqu'à la fin de la transaction : si deux personnes
+	// réservent le même don en même temps, la seconde voit le statut déjà « reservee ».
 	err = tx.QueryRow("SELECT utilisateur_id, titre, type, statut FROM annonces WHERE id = $1 FOR UPDATE", id).
 		Scan(&donneurID, &titre, &typ, &statut)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -786,7 +915,10 @@ func (s *Serveur) gererReservationDon(w http.ResponseWriter, r *http.Request) {
 	s.gererDetailAnnonce(w, r)
 }
 
-// DELETE /api/annonces/{id}/reservation : la personne qui a réservé (ou le donneur) annule ; le don revient en ligne.
+// gererAnnulationReservationDon traite DELETE /api/annonces/{id}/reservation, réservée à la
+// personne qui a réservé le don et au donneur : la réservation est annulée et le don revient
+// en ligne. L'autre partie est notifiée. Elle répond 404 s'il n'y a pas de réservation que
+// cette personne peut annuler.
 func (s *Serveur) gererAnnulationReservationDon(w http.ResponseWriter, r *http.Request) {
 	utilisateurID, _ := s.roleConnecte(r)
 	if utilisateurID == 0 {
@@ -801,6 +933,8 @@ func (s *Serveur) gererAnnulationReservationDon(w http.ResponseWriter, r *http.R
 	var donneurID int
 	var beneficiaireID sql.NullInt64
 	var titre string
+	// Une seule requête vérifie les droits et annule la réservation. La sous-requête « avant »
+	// garde l'ancien acheteur_id, pour savoir qui notifier après sa remise à NULL.
 	err = s.db.QueryRow(`
 		UPDATE annonces a SET statut = 'en_ligne', acheteur_id = NULL
 		FROM (SELECT id, acheteur_id FROM annonces WHERE id = $1 FOR UPDATE) avant
@@ -828,12 +962,17 @@ func (s *Serveur) gererAnnulationReservationDon(w http.ResponseWriter, r *http.R
 
 // ---------- Modération (administrateur) ----------
 
+// AnnonceModeration est une annonce vue par l'administrateur : avec le nom et l'e-mail de
+// son auteur et les identifiants de toutes ses photos.
 type AnnonceModeration struct {
 	Annonce
 	Auteur string `json:"auteur"`
 	Photos []int  `json:"photos"`
 }
 
+// gererModerationAnnonces traite GET /api/admin/annonces, réservée aux administrateurs :
+// la liste des [AnnonceModeration], de la plus ancienne à la plus récente. Le paramètre
+// statut filtre la liste (en_attente par défaut, « tous » pour tout afficher).
 func (s *Serveur) gererModerationAnnonces(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.exigerRole(w, r, roleAdministrateur); !ok {
 		return
@@ -882,14 +1021,22 @@ func (s *Serveur) gererModerationAnnonces(w http.ResponseWriter, r *http.Request
 	envoyerJSON(w, http.StatusOK, annonces)
 }
 
+// gererValidationAnnonce traite POST /api/annonces/{id}/valider, réservée aux
+// administrateurs : l'annonce en attente est publiée (voir [Serveur.deciderAnnonce]).
 func (s *Serveur) gererValidationAnnonce(w http.ResponseWriter, r *http.Request) {
 	s.deciderAnnonce(w, r, "en_ligne")
 }
 
+// gererRefusAnnonce traite POST /api/annonces/{id}/refuser, réservée aux administrateurs :
+// l'annonce en attente est refusée (voir [Serveur.deciderAnnonce]).
 func (s *Serveur) gererRefusAnnonce(w http.ResponseWriter, r *http.Request) {
 	s.deciderAnnonce(w, r, "refusee")
 }
 
+// deciderAnnonce applique la décision de l'administrateur à une annonce en attente
+// (nouveauStatut vaut en_ligne ou refusee), notifie son auteur et renvoie l'annonce.
+// La condition statut = 'en_attente' dans la requête évite de traiter deux fois la même
+// annonce : elle répond 409 si l'annonce n'existe pas ou a déjà été traitée.
 func (s *Serveur) deciderAnnonce(w http.ResponseWriter, r *http.Request, nouveauStatut string) {
 	if _, ok := s.exigerRole(w, r, roleAdministrateur); !ok {
 		return

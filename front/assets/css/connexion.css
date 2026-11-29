@@ -1,3 +1,9 @@
+/* Pages d'authentification : connexion (connexion.php) et inscription (inscription.php), chargée après
+   style.css. erreur.php la charge aussi pour reprendre le même fond et la même carte (voir erreur.css).
+   Carte en deux panneaux : logo sur fond bleu nuit à gauche, formulaire à droite.
+   Le body porte la classe page-connexion, que style.css écarte de ses règles générales. */
+
+/* === Fond de page et carte en deux panneaux === */
 
 .page-connexion {
     min-height: 100vh;
@@ -24,6 +30,8 @@
     box-shadow: 0 4px 15px rgba(0, 0, 0, 0.12);
 }
 
+/* === Panneau de gauche : logo sur fond bleu nuit === */
+
 .panneau-logo {
     background: #24344c;
     display: flex;
@@ -49,6 +57,8 @@
     font-weight: 700;
     text-align: center;
 }
+
+/* === Panneau de droite : formulaire de connexion === */
 
 .panneau-formulaire {
     position: relative;
@@ -152,10 +162,23 @@
     text-decoration: underline;
 }
 
+/* Explication affichée par le bouton « Mot de passe oublié » */
+.aide-mot-de-passe {
+    margin: 8px 0 0;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: #f1f5f9;
+    color: #24344c;
+    font-size: 14px;
+    text-align: center;
+}
+
 .panneau-formulaire .erreur {
     color: #c62828;
     font-size: 14px;
 }
+
+/* === Inscription : mêmes champs, plus nombreux et plus serrés === */
 
 .panneau-inscription {
     padding: 45px 62px;
@@ -199,6 +222,8 @@
     line-height: 1.4;
 }
 
+/* === Liens sous le formulaire === */
+
 .lien-secondaire {
     margin: 14px 0 0;
     text-align: center;
@@ -223,6 +248,8 @@
     color: #2E7D32;
     font-weight: 600;
 }
+
+/* === Mobile : la carte passe sur une seule colonne === */
 
 @media (max-width: 650px) {
     .page-connexion {

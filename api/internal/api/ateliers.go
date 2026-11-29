@@ -9,6 +9,11 @@ import (
 	"time"
 )
 
+// Atelier représente un atelier pratique organisé par UpcycleConnect (table ateliers).
+//
+// Le statut suit le même circuit de validation que les formations et les événements.
+// ResponsableID désigne le responsable qui a publié l'atelier (équivalent de valide_par_id
+// dans les deux autres tables).
 type Atelier struct {
 	ID            int        `json:"id"`
 	Titre         string     `json:"titre"`
@@ -22,6 +27,8 @@ type Atelier struct {
 	MotifRefus    *string    `json:"motif_refus,omitempty"`
 }
 
+// AtelierEntree est le corps JSON de POST /api/ateliers et PUT /api/ateliers/{id}.
+// Statut n'est retenu que s'il vaut brouillon ou en_attente.
 type AtelierEntree struct {
 	Titre       string     `json:"titre"`
 	Description string     `json:"description"`
@@ -31,8 +38,11 @@ type AtelierEntree struct {
 	Statut      string     `json:"statut"`
 }
 
+// colonnesAtelier liste les colonnes lues par [scannerAtelier], dans le même ordre.
 const colonnesAtelier = `id, titre, description, date_debut, date_fin, lieu, statut, createur_id, responsable_id, motif_refus`
 
+// scannerAtelier lit dans a une ligne sélectionnée avec [colonnesAtelier], en transformant
+// les colonnes NULL en pointeurs nil.
 func scannerAtelier(ligne interface{ Scan(...any) error }, a *Atelier) error {
 	var description, lieu sql.NullString
 	var dateFin sql.NullTime
@@ -58,6 +68,9 @@ func scannerAtelier(ligne interface{ Scan(...any) error }, a *Atelier) error {
 	return nil
 }
 
+// gererListeAteliers traite GET /api/ateliers, ouvert à tous, triée par date de début.
+// Les visiteurs et les membres ne voient que les ateliers publiés ; les salariés et
+// les administrateurs les voient tous.
 func (s *Serveur) gererListeAteliers(w http.ResponseWriter, r *http.Request) {
 
 	requete := `SELECT ` + colonnesAtelier + ` FROM ateliers WHERE statut = 'publie' ORDER BY date_debut ASC`
@@ -84,6 +97,9 @@ func (s *Serveur) gererListeAteliers(w http.ResponseWriter, r *http.Request) {
 	envoyerJSON(w, http.StatusOK, ateliers)
 }
 
+// gererCreationAtelier traite POST /api/ateliers, réservé aux salariés et aux administrateurs.
+// Le titre et la date de début sont obligatoires. L'atelier est créé en brouillon (ou en_attente
+// si c'est demandé), avec l'appelant comme créateur, et renvoyé avec le code 201.
 func (s *Serveur) gererCreationAtelier(w http.ResponseWriter, r *http.Request) {
 	salarieID, _, ok := s.exigerSalarieOuAdmin(w, r)
 	if !ok {
@@ -123,6 +139,8 @@ func (s *Serveur) gererCreationAtelier(w http.ResponseWriter, r *http.Request) {
 	envoyerJSON(w, http.StatusCreated, a)
 }
 
+// gererDetailAtelier traite GET /api/ateliers/{id}. Un atelier non publié n'est visible
+// que des salariés et des administrateurs : les autres reçoivent 404.
 func (s *Serveur) gererDetailAtelier(w http.ResponseWriter, r *http.Request) {
 	id, err := idDepuisChemin(r)
 	if err != nil {
@@ -151,6 +169,9 @@ func (s *Serveur) gererDetailAtelier(w http.ResponseWriter, r *http.Request) {
 	envoyerJSON(w, http.StatusOK, a)
 }
 
+// gererModificationAtelier traite PUT /api/ateliers/{id}, réservé au créateur et aux
+// responsables (voir [Serveur.verifierDroitOffre]). Le statut est recalculé par
+// [statutApresModificationOffre] ; si l'atelier reste publié, une nouvelle fiche PDF est archivée.
 func (s *Serveur) gererModificationAtelier(w http.ResponseWriter, r *http.Request) {
 	salarieID, estResponsable, ok := s.exigerSalarieOuAdmin(w, r)
 	if !ok {
@@ -201,6 +222,8 @@ func (s *Serveur) gererModificationAtelier(w http.ResponseWriter, r *http.Reques
 	envoyerJSON(w, http.StatusOK, a)
 }
 
+// gererSuppressionAtelier traite DELETE /api/ateliers/{id}, réservé au créateur et aux
+// responsables. Il renvoie 204 sans contenu, ou 404 si l'atelier n'existe pas.
 func (s *Serveur) gererSuppressionAtelier(w http.ResponseWriter, r *http.Request) {
 	salarieID, estResponsable, ok := s.exigerSalarieOuAdmin(w, r)
 	if !ok {
@@ -230,6 +253,9 @@ func (s *Serveur) gererSuppressionAtelier(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// gererValidationAtelier traite POST /api/ateliers/{id}/valider, réservé aux salariés
+// responsables et aux administrateurs. Il publie un atelier en_attente (409 sinon),
+// enregistre le responsable, archive la fiche PDF et notifie le créateur.
 func (s *Serveur) gererValidationAtelier(w http.ResponseWriter, r *http.Request) {
 	responsableID, estResponsable, ok := s.exigerSalarieOuAdmin(w, r)
 	if !ok {
@@ -263,7 +289,7 @@ func (s *Serveur) gererValidationAtelier(w http.ResponseWriter, r *http.Request)
 	}
 
 	s.archiverFicheOffre("atelier", a.ID, responsableID)
-	notifierUtilisateur(a.CreateurID, "Atelier publiée !", "Ton offre « "+a.Titre+" » a été validée et publiée.")
+	notifierUtilisateur(a.CreateurID, "Atelier publié !", "Ton offre « "+a.Titre+" » a été validée et publiée.")
 
 	envoyerJSON(w, http.StatusOK, a)
 }

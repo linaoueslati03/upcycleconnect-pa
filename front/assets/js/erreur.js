@@ -1,13 +1,25 @@
-// Page d'erreur : bouton « Retour à l'accueil » vers l'espace du rôle connecté, bouton « Page précédente »
-// quand il y a un historique, et traduction des textes si la langue choisie n'est pas le français.
-// Sans Vue ni API : la page doit s'afficher même quand le reste du site ne fonctionne pas.
+/**
+ * @file Page d'erreur (erreur.php, codes 403, 404, 500…) : bouton « Retour à l'accueil » vers l'espace du rôle
+ * connecté, bouton « Page précédente » quand il y a un historique, et traduction des textes si la langue choisie
+ * n'est pas le français.
+ * Sans Vue ni API : la page doit s'afficher même quand le reste du site ne fonctionne pas.
+ * Seul config.js est chargé avant ce script ; les textes viennent de la section « erreur » des fichiers de traduction.
+ */
 
+/**
+ * Fonction exécutée immédiatement, pour ne pas créer de variables globales.
+ */
 (function () {
     const carte = document.querySelector(".carte-erreur");
     const code = carte.dataset.code;
     const role = lireStockage("role");
     const langue = lireStockage("langue") || LANGUE_PAR_DEFAUT;
 
+    /**
+     * Lit une valeur de localStorage sans jamais lever d'erreur (stockage bloqué, navigation privée).
+     * @param {string} cle - Clé à lire.
+     * @returns {?string} La valeur, ou null.
+     */
     function lireStockage(cle) {
         try {
             return localStorage.getItem(cle);
@@ -27,6 +39,12 @@
         precedente.addEventListener("click", () => window.history.back());
     }
 
+    /**
+     * Textes de la page d'erreur dans la langue choisie : d'abord le cache laissé par api.js,
+     * sinon le fichier de traduction.
+     * @async
+     * @returns {Promise<?Object>} La section « erreur » des traductions, ou null si elle est introuvable.
+     */
     async function traductions() {
         try {
             const enCache = JSON.parse(lireStockage(`traductions_${langue}`));
@@ -46,6 +64,10 @@
     if (langue === LANGUE_PAR_DEFAUT) {
         return;
     }
+    /**
+     * Remplace les textes [data-t] par leur traduction : textes communs, puis textes propres au code d'erreur
+     * (ou « autre »). « {code} » est remplacé par le code affiché.
+     */
     traductions().then((textes) => {
         if (!textes) {
             return;

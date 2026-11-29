@@ -13,8 +13,10 @@ import (
 	"github.com/go-pdf/fpdf"
 )
 
-//Génération et archivage communs
+// ---------- Génération et archivage communs ----------
 
+// DocumentArchive décrit un PDF archivé dans la table documents, sans son contenu. Les
+// champs facultatifs (bénéficiaire, offre, inscription) sont omis du JSON quand ils sont nuls.
 type DocumentArchive struct {
 	ID             int       `json:"id"`
 	TypeDocument   string    `json:"type_document"`
@@ -26,11 +28,16 @@ type DocumentArchive struct {
 	DateCreation   time.Time `json:"date_creation"`
 }
 
+// genererPDF produit un PDF A4 d'une page avec un titre centré, une ligne de texte par
+// élément de lignes et une mention de bas de page. Elle renvoie le contenu du fichier.
 func genererPDF(titre string, lignes []string) ([]byte, error) {
 	return genererPDFAvecAjout(titre, lignes, nil)
 }
 
-// Même mise en page, avec un bloc dessiné après les lignes (par exemple un code-barre).
+// genererPDFAvecAjout fait la même mise en page que [genererPDF], avec un bloc dessiné par
+// ajout après les lignes (par exemple un code-barre). ajout reçoit le document et la
+// fonction texte, qui convertit une chaîne UTF-8 dans l'encodage des polices standard de
+// fpdf : sans elle, les lettres accentuées s'afficheraient mal.
 func genererPDFAvecAjout(titre string, lignes []string, ajout func(pdf *fpdf.Fpdf, texte func(string) string)) ([]byte, error) {
 	pdf := fpdf.New("P", "mm", "A4", "")
 	texte := pdf.UnicodeTranslatorFromDescriptor("")
@@ -68,6 +75,10 @@ func genererPDFAvecAjout(titre string, lignes []string, ajout func(pdf *fpdf.Fpd
 	return contenu.Bytes(), nil
 }
 
+// enregistrerDocument archive un PDF dans la table documents et renvoie son identifiant.
+// utilisateurID est le bénéficiaire (nil pour une fiche d'offre, commune à tous) ; typeOffre,
+// offreID et inscriptionID rattachent le document à une offre ou une inscription ; creePar
+// est la personne qui l'a généré.
 func (s *Serveur) enregistrerDocument(
 	titre string,
 	typeDocument string,
@@ -102,6 +113,10 @@ func (s *Serveur) enregistrerDocument(
 	return id, err
 }
 
+// envoyerPDF envoie un PDF en téléchargement sous le nom nomFichier.
+//
+// Les guillemets et retours à la ligne sont retirés du nom avant de l'écrire dans l'en-tête
+// Content-Disposition, pour qu'il ne puisse pas casser l'en-tête ni en ajouter un autre.
 func envoyerPDF(w http.ResponseWriter, contenu []byte, nomFichier string) {
 	nomFichier = strings.ReplaceAll(nomFichier, `"`, "")
 	nomFichier = strings.ReplaceAll(nomFichier, "\r", "")
@@ -117,8 +132,15 @@ func envoyerPDF(w http.ResponseWriter, contenu []byte, nomFichier string) {
 	_, _ = w.Write(contenu)
 }
 
-// Générer une fiche d’atelier, d’événement ou de formation
+// ---------- Fiche d’atelier, d’événement ou de formation ----------
 
+// gererCreationFicheOffrePDF traite POST /api/documents/offres/{type}/{id}, ouverte à tout
+// utilisateur connecté (401 sinon) : génère et archive la fiche PDF d'un atelier, d'un
+// événement ou d'une formation.
+//
+// Une offre non publiée n'est accessible qu'aux salariés et administrateurs (404 pour les
+// autres). Renvoie 201 avec l'identifiant du document et le chemin de téléchargement ; 400 si
+// le type d'offre est inconnu. Chaque appel archive un nouveau document.
 func (s *Serveur) gererCreationFicheOffrePDF(
 	w http.ResponseWriter,
 	r *http.Request,
@@ -184,8 +206,14 @@ func (s *Serveur) gererCreationFicheOffrePDF(
 	})
 }
 
-//Générer une attestation d’inscription
+// ---------- Attestation d’inscription ----------
 
+// gererCreationAttestationPDF traite POST /api/inscriptions/{id}/attestation : génère et
+// archive l'attestation PDF d'une inscription.
+//
+// Un particulier ne peut générer que l'attestation de ses propres inscriptions ; les salariés
+// et administrateurs peuvent générer celle de n'importe quelle inscription ; les autres rôles
+// reçoivent 403. Renvoie 201 avec l'identifiant du document, 404 si l'inscription n'existe pas.
 func (s *Serveur) gererCreationAttestationPDF(
 	w http.ResponseWriter,
 	r *http.Request,
@@ -247,8 +275,10 @@ func (s *Serveur) gererCreationAttestationPDF(
 	})
 }
 
-//créer un contrat ou un document administratif
+// ---------- Contrat ou document administratif ----------
 
+// DocumentAdministratifEntree est le corps JSON attendu pour créer un contrat ou un document
+// administratif. Chaque ligne de Contenu devient une ligne du PDF.
 type DocumentAdministratifEntree struct {
 	UtilisateurID int    `json:"utilisateur_id"`
 	TypeDocument  string `json:"type_document"`
@@ -256,6 +286,12 @@ type DocumentAdministratifEntree struct {
 	Contenu       string `json:"contenu"`
 }
 
+// gererCreationDocumentAdministratif traite POST /api/admin/documents, réservée aux
+// administrateurs et salariés : génère un contrat ou un document administratif pour un
+// utilisateur et l'archive à son nom.
+//
+// Renvoie 201 avec l'identifiant du document, 400 si un champ manque ou si le type n'est ni
+// « contrat » ni « document_administratif », 404 si le bénéficiaire n'existe pas.
 func (s *Serveur) gererCreationDocumentAdministratif(
 	w http.ResponseWriter,
 	r *http.Request,
@@ -332,8 +368,11 @@ func (s *Serveur) gererCreationDocumentAdministratif(
 	})
 }
 
-// lister les documents personnels
+// ---------- Documents personnels ----------
 
+// gererMesDocuments traite GET /api/moi/documents, réservée aux utilisateurs connectés : les
+// documents archivés au nom de l'utilisateur (attestations, contrats…), du plus récent au plus
+// ancien, sans leur contenu.
 func (s *Serveur) gererMesDocuments(
 	w http.ResponseWriter,
 	r *http.Request,
@@ -406,8 +445,14 @@ func (s *Serveur) gererMesDocuments(
 	envoyerJSON(w, http.StatusOK, documents)
 }
 
-//consulter ou télécharger un PDF avec contrôle des droits
+// ---------- Téléchargement d'un PDF avec contrôle des droits ----------
 
+// gererTelechargementDocument traite GET /api/documents/{id}/pdf, réservée aux utilisateurs
+// connectés, et renvoie le fichier PDF lui-même.
+//
+// Ont accès : un administrateur ; le bénéficiaire du document ; le salarié qui l'a généré ;
+// et tout utilisateur connecté pour la fiche d'une offre publiée. Pour les autres, la réponse
+// est 404, comme pour un document inexistant, afin de ne pas révéler son existence.
 func (s *Serveur) gererTelechargementDocument(
 	w http.ResponseWriter,
 	r *http.Request,

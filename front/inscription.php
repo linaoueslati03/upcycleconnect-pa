@@ -1,3 +1,9 @@
+<?php /**
+ * Page d'inscription (/inscription), publique : création d'un compte particulier ou professionnel
+ * (POST /api/comptes), puis connexion automatique (POST /api/login) et arrivée dans son espace.
+ * /inscription?role=professionnel arrive avec le profil déjà choisi ; seuls ces deux rôles sont proposés.
+ * Script : assets/js/inscription.js.
+ */ ?>
 <?php require_once __DIR__ . "/inclus/ressource.php"; ?>
 <!DOCTYPE html>
 <html lang="fr">
@@ -29,6 +35,7 @@
         <div class="panneau-formulaire panneau-inscription">
             <h1>{{ $t('connexion.creer_compte') }}</h1>
 
+            <!-- Formulaire d'inscription -->
             <form @submit.prevent="creerCompte">
                 <div class="form-group">
                     <label for="role">{{ $t('inscription.je_suis') }}</label>

@@ -7,8 +7,13 @@ import (
 	"time"
 )
 
+// nomComplet est l'expression SQL du prénom et du nom complets (alias u pour utilisateurs).
+// La modération affiche le nom entier, contrairement au forum public qui n'en montre que
+// l'initiale.
 const nomComplet = `u.prenom || ' ' || u.nom`
 
+// SignalementModeration est un signalement vu par un modérateur : le motif, qui a signalé,
+// le message visé (contenu, statut, auteur) et le sujet qui le contient.
 type SignalementModeration struct {
 	ID            int       `json:"id"`
 	Motif         *string   `json:"motif"`
@@ -23,6 +28,8 @@ type SignalementModeration struct {
 	TitreSujet    string    `json:"titre_sujet"`
 }
 
+// SujetModeration est un sujet du forum vu par un modérateur, avec le contenu de son premier
+// message pour pouvoir le valider sans ouvrir le sujet.
 type SujetModeration struct {
 	ID         int       `json:"id"`
 	Titre      string    `json:"titre"`
@@ -35,10 +42,13 @@ type SujetModeration struct {
 	CreatedAt  time.Time `json:"created_at"`
 }
 
+// DecisionEntree est le corps JSON des décisions de modération : le nouveau statut.
 type DecisionEntree struct {
 	Statut string `json:"statut"`
 }
 
+// lireDecision décode le corps JSON d'une décision et vérifie que le statut demandé fait
+// partie de statutsAutorises. Sinon elle répond elle-même 400 et renvoie false.
 func lireDecision(w http.ResponseWriter, r *http.Request, statutsAutorises ...string) (string, bool) {
 	var entree DecisionEntree
 	if err := json.NewDecoder(r.Body).Decode(&entree); err != nil {
@@ -54,6 +64,9 @@ func lireDecision(w http.ResponseWriter, r *http.Request, statutsAutorises ...st
 	return "", false
 }
 
+// journaliserModeration enregistre une action de modération dans la table moderation_actions
+// (qui a fait quoi, sur quel élément), dans la même transaction que l'action elle-même :
+// si l'une échoue, l'autre est annulée, et le journal reste fidèle.
 func journaliserModeration(tx *sql.Tx, moderateurID int, cibleType string, cibleID int, action string) error {
 	_, err := tx.Exec(
 		"INSERT INTO moderation_actions (moderateur_id, cible_type, cible_id, action) VALUES ($1, $2, $3, $4)",
@@ -62,6 +75,9 @@ func journaliserModeration(tx *sql.Tx, moderateurID int, cibleType string, cible
 	return err
 }
 
+// gererListeSignalements traite GET /api/moderation/signalements?statut=, réservée aux
+// salariés et administrateurs : les signalements du statut demandé (« a_traiter » par
+// défaut, « tous » pour tout voir), du plus récent au plus ancien.
 func (s *Serveur) gererListeSignalements(w http.ResponseWriter, r *http.Request) {
 	if _, _, ok := s.exigerSalarieOuAdmin(w, r); !ok {
 		return
@@ -102,6 +118,11 @@ func (s *Serveur) gererListeSignalements(w http.ResponseWriter, r *http.Request)
 	envoyerJSON(w, http.StatusOK, signalements)
 }
 
+// gererDecisionSignalement traite PUT /api/moderation/signalements/{id}, réservée aux
+// salariés et administrateurs : classe un signalement en « traite » ou « rejete ».
+//
+// Le message visé n'est pas modifié ici (voir [Serveur.gererStatutMessage] pour le masquer).
+// La décision est journalisée. Renvoie 404 si le signalement n'existe pas.
 func (s *Serveur) gererDecisionSignalement(w http.ResponseWriter, r *http.Request) {
 	moderateurID, _, ok := s.exigerSalarieOuAdmin(w, r)
 	if !ok {
@@ -148,6 +169,11 @@ func (s *Serveur) gererDecisionSignalement(w http.ResponseWriter, r *http.Reques
 	envoyerJSON(w, http.StatusOK, map[string]string{"statut": statut})
 }
 
+// gererStatutMessage traite PUT /api/forums/messages/{id}/statut, réservée aux salariés et
+// administrateurs : masque un message ou le rend de nouveau visible.
+//
+// Masquer un message clôt aussi ses signalements encore à traiter. Un message masqué
+// disparaît du forum et des compteurs. La décision est journalisée.
 func (s *Serveur) gererStatutMessage(w http.ResponseWriter, r *http.Request) {
 	moderateurID, _, ok := s.exigerSalarieOuAdmin(w, r)
 	if !ok {
@@ -202,6 +228,9 @@ func (s *Serveur) gererStatutMessage(w http.ResponseWriter, r *http.Request) {
 	envoyerJSON(w, http.StatusOK, map[string]string{"statut": statut})
 }
 
+// gererListeSujetsModeration traite GET /api/moderation/sujets?statut=, réservée aux salariés
+// et administrateurs : les sujets du statut demandé (« en_attente » par défaut, « tous » pour
+// tout voir), du plus récent au plus ancien.
 func (s *Serveur) gererListeSujetsModeration(w http.ResponseWriter, r *http.Request) {
 	if _, _, ok := s.exigerSalarieOuAdmin(w, r); !ok {
 		return
@@ -241,6 +270,9 @@ func (s *Serveur) gererListeSujetsModeration(w http.ResponseWriter, r *http.Requ
 	envoyerJSON(w, http.StatusOK, sujets)
 }
 
+// gererStatutSujet traite PUT /api/forums/sujets/{id}/statut, réservée aux salariés et
+// administrateurs : valide un sujet (il devient visible selon sa visibilité) ou le refuse
+// (il n'est plus visible que des modérateurs). La décision est journalisée.
 func (s *Serveur) gererStatutSujet(w http.ResponseWriter, r *http.Request) {
 	moderateurID, _, ok := s.exigerSalarieOuAdmin(w, r)
 	if !ok {
@@ -287,12 +319,14 @@ func (s *Serveur) gererStatutSujet(w http.ResponseWriter, r *http.Request) {
 	envoyerJSON(w, http.StatusOK, map[string]string{"statut": statut})
 }
 
+// EpingleEntree est le corps JSON attendu pour épingler ou désépingler un sujet.
 type EpingleEntree struct {
 	Epingle bool `json:"epingle"`
 }
 
-// PUT /api/forums/sujets/{id}/epingle : un modérateur épingle un sujet validé (il reste en tête de sa catégorie)
-// ou le désépingle.
+// gererEpingleSujet traite PUT /api/forums/sujets/{id}/epingle, réservée aux salariés et
+// administrateurs : épingle un sujet validé (il passe en tête de la liste des sujets) ou le
+// désépingle. Renvoie 404 si le sujet n'existe pas ou n'est pas validé. L'action est journalisée.
 func (s *Serveur) gererEpingleSujet(w http.ResponseWriter, r *http.Request) {
 	moderateurID, _, ok := s.exigerSalarieOuAdmin(w, r)
 	if !ok {

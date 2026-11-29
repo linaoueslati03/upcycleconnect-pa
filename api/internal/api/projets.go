@@ -21,6 +21,13 @@ import (
 // Mise en avant : une campagne publicitaire active qui cible le projet (Contrats & facturation des pros).
 // Les photos sont stockées dans la base (table photos_projet) et servies par GET /api/projets/photos/{id}.
 
+// Réglages des projets : photos par étape, taille des pages de la galerie, longueurs
+// maximales (en caractères), nombre de projets montrés sur l'accueil et moment par défaut
+// d'une étape.
+//
+// nomAuteurProjet est l'expression SQL du nom public de l'auteur (« Lina O. ») ;
+// campagneActiveSQ est vraie quand une campagne publicitaire active cible le projet,
+// c'est-à-dire quand le projet est mis en avant.
 const (
 	photosParEtape   = 3
 	projetsParPage   = 12
@@ -34,11 +41,16 @@ const (
 		WHERE c.cible_type = 'projet' AND c.cible_id = p.id AND c.statut = 'active')`
 )
 
+// momentsEtape liste les moments autorisés pour une étape (sans accent, comme en base).
 var (
 	momentsEtape = map[string]bool{"avant": true, "pendant": true, "apres": true}
 )
 
-// Un projet tel qu'il apparaît dans une liste (galerie, mes projets, accueil)
+// ResumeProjet est un projet tel qu'il apparaît dans une liste (galerie, mes projets,
+// accueil) : PhotoAvant et PhotoApres sont les identifiants des photos de couverture
+// (nuls si le projet n'a pas de photo), MisEnAvant signale une campagne active.
+//
+// Le champ auteurID n'est pas exporté, donc jamais envoyé dans le JSON.
 type ResumeProjet struct {
 	ID            int       `json:"id"`
 	Titre         string    `json:"titre"`
@@ -57,6 +69,7 @@ type ResumeProjet struct {
 	auteurID      int
 }
 
+// EtapeProjet est une étape d'un projet, avec les identifiants de ses photos.
 type EtapeProjet struct {
 	ID          int       `json:"id"`
 	Titre       string    `json:"titre"`
@@ -67,6 +80,8 @@ type EtapeProjet struct {
 	Photos      []int     `json:"photos"`
 }
 
+// DetailProjet est la réponse de GET /api/projets/{id} : le résumé du projet, la carte de
+// son auteur (date d'inscription, nombre de projets partagés) et la frise des étapes.
 type DetailProjet struct {
 	ResumeProjet
 	MembreDepuis    time.Time     `json:"membre_depuis"`
@@ -74,6 +89,7 @@ type DetailProjet struct {
 	Etapes          []EtapeProjet `json:"etapes"`
 }
 
+// ListeProjets est la réponse paginée de la galerie publique.
 type ListeProjets struct {
 	Projets []ResumeProjet `json:"projets"`
 	Total   int            `json:"total"`
@@ -81,6 +97,8 @@ type ListeProjets struct {
 	ParPage int            `json:"par_page"`
 }
 
+// ProjetEntree est le corps JSON attendu pour créer ou modifier un projet. Materiau est le
+// code d'une catégorie de matériaux, ou une chaîne vide pour n'en indiquer aucun.
 type ProjetEntree struct {
 	Titre         string `json:"titre"`
 	Description   string `json:"description"`
@@ -88,8 +106,11 @@ type ProjetEntree struct {
 	Materiau      string `json:"materiau"`
 }
 
-// Projets avec leur auteur, leur matériau, leur nombre d'étapes, la photo « avant » (première photo d'une étape
-// « avant », sinon la toute première) et la photo « après » (dernière photo d'une étape « après », sinon la dernière).
+// requeteProjets est la requête de base des projets, à compléter par une clause WHERE.
+// Elle renvoie chaque projet avec son auteur, son matériau, son nombre d'étapes, la photo
+// « avant » (première photo d'une étape « avant », sinon la toute première) et la photo
+// « après » (dernière photo d'une étape « après », sinon la dernière), l'indicateur de mise
+// en avant et, en dernière colonne, le nombre total de lignes pour la pagination.
 const requeteProjets = `
 	SELECT p.id, p.titre, p.description, p.partage_public, p.date_creation, p.nb_vues, p.utilisateur_id,
 	       m.code, ` + nomAuteurProjet + `, r.code,
@@ -105,6 +126,8 @@ const requeteProjets = `
 	JOIN roles r ON r.id = u.role_id
 	LEFT JOIN categories_materiaux m ON m.id = p.materiau_id`
 
+// scannerResumeProjet lit une ligne produite par [requeteProjets] et renvoie le projet et le
+// nombre total de lignes. Mien est calculé d'après lecteurID (0 pour un visiteur).
 func scannerResumeProjet(ligne interface{ Scan(...any) error }, lecteurID int) (ResumeProjet, int, error) {
 	var p ResumeProjet
 	var materiau sql.NullString
@@ -121,6 +144,11 @@ func scannerResumeProjet(ligne interface{ Scan(...any) error }, lecteurID int) (
 	return p, total, err
 }
 
+// listerProjets exécute [requeteProjets] avec la condition WHERE donnée et la suite de la
+// requête (ORDER BY, LIMIT…), et renvoie les projets et leur nombre total.
+//
+// condition et suite sont collées telles quelles dans le SQL : elles ne doivent contenir que
+// du texte écrit dans le code, les valeurs venant de l'utilisateur passant par parametres.
 func (s *Serveur) listerProjets(condition string, parametres []any, suite string, lecteurID int) ([]ResumeProjet, int, error) {
 	lignes, err := s.db.Query(requeteProjets+" WHERE "+condition+" "+suite, parametres...)
 	if err != nil {
@@ -140,7 +168,9 @@ func (s *Serveur) listerProjets(condition string, parametres []any, suite string
 	return projets, total, lignes.Err()
 }
 
-// Identifiant d'un matériau à partir de son code ; "" = aucun matériau.
+// materiauDuCode renvoie l'identifiant de la catégorie de matériaux qui porte ce code, ou
+// nil pour un code vide (aucun matériau). Elle renvoie [errMateriauInvalide] si le code
+// n'existe pas.
 func (s *Serveur) materiauDuCode(code string) (*int, error) {
 	if code == "" {
 		return nil, nil
@@ -153,8 +183,12 @@ func (s *Serveur) materiauDuCode(code string) (*int, error) {
 	return &id, err
 }
 
+// errMateriauInvalide signale un code de matériau inconnu ; les handlers la transforment en 400.
 var errMateriauInvalide = errors.New("matériau invalide")
 
+// lireProjetEntree décode et vérifie le corps JSON d'un projet : titre obligatoire d'au plus
+// [titreProjetMax] caractères, description d'au plus [texteProjetMax]. En cas d'erreur, elle
+// répond elle-même 400 et renvoie false.
 func lireProjetEntree(w http.ResponseWriter, r *http.Request) (ProjetEntree, bool) {
 	var entree ProjetEntree
 	if err := json.NewDecoder(r.Body).Decode(&entree); err != nil {
@@ -172,8 +206,11 @@ func lireProjetEntree(w http.ResponseWriter, r *http.Request) (ProjetEntree, boo
 	return entree, true
 }
 
-// GET /api/projets?materiau=&q=&page= : galerie publique des projets partagés, ouverte à tous.
-// Les projets mis en avant (campagne active) passent en premier.
+// gererGalerieProjets traite GET /api/projets?materiau=&q=&page=, la galerie publique des
+// projets partagés, ouverte à tous.
+//
+// La recherche porte sur le titre et la description. Les projets mis en avant (campagne
+// active) passent en premier, puis les plus récents.
 func (s *Serveur) gererGalerieProjets(w http.ResponseWriter, r *http.Request) {
 	lecteurID, _ := s.roleConnecte(r)
 	page, err := strconv.Atoi(r.URL.Query().Get("page"))
@@ -195,7 +232,8 @@ func (s *Serveur) gererGalerieProjets(w http.ResponseWriter, r *http.Request) {
 	envoyerJSON(w, http.StatusOK, ListeProjets{Projets: projets, Total: total, Page: page, ParPage: projetsParPage})
 }
 
-// GET /api/moi/projets : mes projets, partagés ou non
+// gererMesProjets traite GET /api/moi/projets : tous les projets de l'utilisateur connecté,
+// partagés ou non, du plus récent au plus ancien. Renvoie 401 sans connexion.
 func (s *Serveur) gererMesProjets(w http.ResponseWriter, r *http.Request) {
 	utilisateurID, err := s.utilisateurConnecte(r)
 	if err != nil {
@@ -211,13 +249,19 @@ func (s *Serveur) gererMesProjets(w http.ResponseWriter, r *http.Request) {
 	envoyerJSON(w, http.StatusOK, projets)
 }
 
-// Derniers projets partagés, pour l'accueil (bloc « Ils l'ont fait »)
+// derniersProjetsPartages renvoie les [projetsAccueil] derniers projets partagés, pour le
+// bloc « Ils l'ont fait » de la page d'accueil.
 func (s *Serveur) derniersProjetsPartages() ([]ResumeProjet, error) {
 	projets, _, err := s.listerProjets("p.partage_public", nil,
 		fmt.Sprintf("ORDER BY p.date_creation DESC, p.id DESC LIMIT %d", projetsAccueil), 0)
 	return projets, err
 }
 
+// gererCreationProjet traite POST /api/projets, réservée aux particuliers, professionnels et
+// administrateurs.
+//
+// Un projet partagé apparaît tout de suite dans la galerie, sans validation. Renvoie 201 et
+// le projet créé, 400 si le titre, la description ou le matériau est invalide.
 func (s *Serveur) gererCreationProjet(w http.ResponseWriter, r *http.Request) {
 	utilisateurID, ok := s.exigerRole(w, r, roleParticulier, roleProfessionnel, roleAdministrateur)
 	if !ok {
@@ -249,6 +293,8 @@ func (s *Serveur) gererCreationProjet(w http.ResponseWriter, r *http.Request) {
 	s.repondreProjet(w, http.StatusCreated, id, utilisateurID)
 }
 
+// repondreProjet relit un projet après sa création ou sa modification et l'envoie avec le
+// code HTTP donné, pour que la réponse ait la même forme que dans les listes.
 func (s *Serveur) repondreProjet(w http.ResponseWriter, code, projetID, lecteurID int) {
 	projets, _, err := s.listerProjets("p.id = $1", []any{projetID}, "", lecteurID)
 	if err != nil || len(projets) == 0 {
@@ -258,8 +304,12 @@ func (s *Serveur) repondreProjet(w http.ResponseWriter, code, projetID, lecteurI
 	envoyerJSON(w, code, projets[0])
 }
 
-// GET /api/projets/{id} : un projet partagé est lisible par tous ; un projet privé, par son auteur (et l'admin).
-// Chaque ouverture par quelqu'un d'autre que l'auteur compte une vue.
+// gererDetailProjet traite GET /api/projets/{id}.
+//
+// Un projet partagé est lisible par tous ; un projet privé, seulement par son auteur et par
+// un administrateur (404 pour les autres, pour ne pas révéler son existence). Chaque
+// ouverture par quelqu'un d'autre que l'auteur compte une vue. Les étapes sont triées par
+// moment (avant, pendant, après), puis dans l'ordre d'ajout.
 func (s *Serveur) gererDetailProjet(w http.ResponseWriter, r *http.Request) {
 	id, err := idDepuisChemin(r)
 	if err != nil {
@@ -327,6 +377,9 @@ func (s *Serveur) gererDetailProjet(w http.ResponseWriter, r *http.Request) {
 	envoyerJSON(w, http.StatusOK, detail)
 }
 
+// verifierProprietaireProjet vérifie que la personne connectée est l'auteur du projet ou un
+// administrateur, et renvoie son identifiant. Sinon elle répond elle-même (401, 404 ou 403)
+// et renvoie false.
 func (s *Serveur) verifierProprietaireProjet(w http.ResponseWriter, r *http.Request, projetID int) (int, bool) {
 	utilisateurID, role := s.roleConnecte(r)
 	if utilisateurID == 0 {
@@ -352,6 +405,8 @@ func (s *Serveur) verifierProprietaireProjet(w http.ResponseWriter, r *http.Requ
 	return utilisateurID, true
 }
 
+// gererModificationProjet traite PUT /api/projets/{id}, réservée à l'auteur du projet et aux
+// administrateurs. Le titre, la description, le partage et le matériau sont tous remplacés.
 func (s *Serveur) gererModificationProjet(w http.ResponseWriter, r *http.Request) {
 	id, err := idDepuisChemin(r)
 	if err != nil {
@@ -385,6 +440,8 @@ func (s *Serveur) gererModificationProjet(w http.ResponseWriter, r *http.Request
 	s.repondreProjet(w, http.StatusOK, id, utilisateurID)
 }
 
+// gererSuppressionProjet traite DELETE /api/projets/{id}, réservée à l'auteur du projet et
+// aux administrateurs. Les étapes et leurs photos sont supprimées par la base (ON DELETE CASCADE).
 func (s *Serveur) gererSuppressionProjet(w http.ResponseWriter, r *http.Request) {
 	id, err := idDepuisChemin(r)
 	if err != nil {
@@ -403,8 +460,13 @@ func (s *Serveur) gererSuppressionProjet(w http.ResponseWriter, r *http.Request)
 	envoyerJSON(w, http.StatusOK, map[string]string{"message": "projet supprimé"})
 }
 
-// POST /api/projets/{id}/etapes : formulaire multipart avec titre, description, moment (avant, pendant, après)
-// et jusqu'à 3 fichiers « photos » (JPG, PNG ou WebP de 5 Mo au plus chacun).
+// gererCreationEtape traite POST /api/projets/{id}/etapes, réservée à l'auteur du projet et
+// aux administrateurs.
+//
+// Le corps est un formulaire multipart avec titre, description, moment (avant, pendant ou
+// apres ; « pendant » par défaut) et jusqu'à [photosParEtape] fichiers « photos » (JPG, PNG
+// ou WebP de 5 Mo au plus chacun). L'étape et ses photos sont enregistrées dans une même
+// transaction ; l'étape prend le numéro d'ordre suivant dans le projet. Renvoie 201 et l'étape.
 func (s *Serveur) gererCreationEtape(w http.ResponseWriter, r *http.Request) {
 	projetID, err := idDepuisChemin(r)
 	if err != nil {
@@ -472,7 +534,9 @@ func (s *Serveur) gererCreationEtape(w http.ResponseWriter, r *http.Request) {
 	envoyerJSON(w, http.StatusCreated, e)
 }
 
-// DELETE /api/projets/{id}/etapes/{etape} : supprime une étape et ses photos
+// gererSuppressionEtape traite DELETE /api/projets/{id}/etapes/{etape}, réservée à l'auteur
+// du projet et aux administrateurs. Les photos de l'étape sont supprimées avec elle. Renvoie
+// 404 si l'étape n'appartient pas à ce projet.
 func (s *Serveur) gererSuppressionEtape(w http.ResponseWriter, r *http.Request) {
 	projetID, err := idDepuisChemin(r)
 	if err != nil {
@@ -499,8 +563,10 @@ func (s *Serveur) gererSuppressionEtape(w http.ResponseWriter, r *http.Request) 
 	envoyerJSON(w, http.StatusOK, map[string]string{"message": "étape supprimée"})
 }
 
-// GET /api/projets/photos/{id} : la photo d'un projet partagé est publique ; celle d'un projet privé n'est
-// envoyée qu'à son auteur (et à l'admin), qui la charge avec son jeton.
+// gererPhotoProjet traite GET /api/projets/photos/{id} et renvoie l'image elle-même, pas du JSON.
+//
+// La photo d'un projet partagé est publique ; celle d'un projet privé n'est envoyée qu'à son
+// auteur et aux administrateurs, qui la chargent avec leur jeton (404 pour les autres).
 func (s *Serveur) gererPhotoProjet(w http.ResponseWriter, r *http.Request) {
 	id, err := idDepuisChemin(r)
 	if err != nil {

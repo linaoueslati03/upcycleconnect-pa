@@ -1,4 +1,15 @@
 <?php
+/**
+ * Back-office : tableau de bord de l'administrateur (page d'arrivée du back-office).
+ *
+ * Indicateurs financiers et d'activité sur une période choisie, comparés à la période précédente de même
+ * durée, et graphiques d'évolution.
+ * Accès : administrateur uniquement (admin/inclus/espace.php) ; l'API refuse aussi ces routes aux autres rôles.
+ * Données : GET /api/admin/tableau-de-bord?debut=…&fin=….
+ * Scripts : Chart.js (graphiques), js/periode.js puis js/tableau-de-bord.js.
+ *
+ * @see js/tableau-de-bord.js
+ */
 require "inclus/espace.php";
 $titrePage = "nav.tableau_de_bord";
 ?>
@@ -19,6 +30,7 @@ $titrePage = "nav.tableau_de_bord";
                 <h1>{{ $t('admin.tableau_de_bord.titre') }}</h1>
             </div>
 
+            <!-- Choix de la période -->
             <form class="filtres-utilisateurs periode-finances" @submit.prevent="charger">
                 <div class="form-group">
                     <label for="debut">{{ $t('commun.date_debut') }}</label>
@@ -37,6 +49,7 @@ $titrePage = "nav.tableau_de_bord";
 
             <p v-if="erreur" class="erreur">{{ erreur }}</p>
 
+            <!-- Indicateurs et graphiques -->
             <template v-if="tableau">
                 <p class="discret comparaison-periode">
                     {{ $t('admin.tableau_de_bord.comparaison', { debut: formaterDate(tableau.debut_precedent), fin: formaterDate(tableau.fin_precedent) }) }}

@@ -1,4 +1,5 @@
-/* Page d'accueil publique (index.php).
+/* Page d'accueil publique (index.php), chargée après style.css. forum.php et projets.php la chargent aussi
+   pour réutiliser les boutons « vitrine », le choix de langue et le bandeau (voir pages-publiques.css).
    Bandeau plein écran sur le modèle de la maquette : paysage en fond, logo en haut à gauche,
    liens secondaires au-dessus des liens principaux en capitales, logo et slogan au centre.
    Les sections suivantes reprennent la charte de l'application (vert, bleu nuit, beige). */
@@ -92,6 +93,7 @@
     transform: rotate(-135deg);
 }
 
+/* z-index 20 : la liste des langues s'ouvre par-dessus les liens du bandeau */
 .liste-langues {
     position: absolute;
     top: calc(100% + 8px);

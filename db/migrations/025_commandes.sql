@@ -1,3 +1,5 @@
+-- Migration 025 : commandes (achats payés en ligne).
+--
 -- Achats : paiement d'une formation et achat d'un objet mis en vente.
 -- Une commande garde la trace d'un achat du début (en attente de paiement) à la fin (payée ou annulée).
 -- Le paiement réussi est ensuite enregistré dans la table paiements (via enregistrerPaiement, comme convenu).
@@ -19,6 +21,7 @@ CREATE TABLE commandes (
     date_paiement TIMESTAMP
 );
 
+-- Commandes d'un utilisateur, et commandes en attente sur une même offre ou annonce.
 CREATE INDEX commandes_utilisateur ON commandes (utilisateur_id, date_creation DESC);
 CREATE INDEX commandes_en_attente ON commandes (type, reference_id) WHERE statut = 'en_attente';
 
@@ -27,6 +30,7 @@ ALTER TABLE annonces ADD COLUMN acheteur_id INT REFERENCES utilisateurs(id) ON D
 
 -- Facture PDF archivée automatiquement après chaque achat
 ALTER TABLE documents ADD COLUMN commande_id INT REFERENCES commandes(id) ON DELETE SET NULL;
+-- Ajoute le type 'facture' à la liste des types de documents admis.
 ALTER TABLE documents DROP CONSTRAINT documents_type_valide;
 ALTER TABLE documents ADD CONSTRAINT documents_type_valide CHECK (
     type_document IN (

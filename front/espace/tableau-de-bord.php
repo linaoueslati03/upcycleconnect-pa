@@ -1,4 +1,17 @@
 <?php
+/**
+ * Accueil de l'espace (page d'arrivée du particulier et du professionnel).
+ *
+ * Particulier : raccourcis (déposer une annonce, demander un dépôt) et résumé de son activité (annonces en
+ * ligne, dernier dépôt, score, prochain rendez-vous). Professionnel : raccourcis vers son compte et ses
+ * campagnes. Tous deux : projets mis « à la une ».
+ *
+ * Rôles autorisés : particulier, professionnel.
+ * Le contrôle du rôle dans le navigateur vient de espace/inclus/espace.php ; l'API vérifie aussi le rôle.
+ * Données : GET /api/moi, GET /api/a-la-une, GET /api/moi/dashboard, GET /api/pro/campagnes.
+ *
+ * @see js/tableau-de-bord.js
+ */
 require "inclus/espace.php";
 $titrePage = "nav.accueil";
 ?>
@@ -25,6 +38,7 @@ $titrePage = "nav.accueil";
 
             <p v-if="erreur" class="erreur">{{ erreur }}</p>
 
+            <!-- Particulier : résumé de son activité -->
             <div v-if="resume && roleConnecte() === 'particulier'" class="grille">
                 <a class="carte carte-cliquable" href="mes-annonces">
                     <span class="discret">{{ $t('accueil.annonces_en_ligne') }}</span>
@@ -46,6 +60,7 @@ $titrePage = "nav.accueil";
                 </a>
             </div>
 
+            <!-- Professionnel : abonnement et campagnes -->
             <div v-if="roleConnecte() === 'professionnel'" class="grille">
                 <a class="carte carte-cliquable" href="mon-compte">
                     <span class="discret">{{ $t('compte.abonnement.titre') }}</span>
@@ -68,6 +83,7 @@ $titrePage = "nav.accueil";
                 </a>
             </div>
 
+            <!-- Projets mis à la une -->
             <section v-if="projetsALaUne.length" class="a-la-une">
                 <h2 class="titre-bloc-reporting">{{ $t('a_la_une.projets') }}</h2>
                 <div class="grille">

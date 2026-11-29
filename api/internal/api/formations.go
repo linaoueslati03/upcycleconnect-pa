@@ -9,6 +9,12 @@ import (
 	"time"
 )
 
+// Formation représente une formation proposée par UpcycleConnect (table formations).
+//
+// Le statut suit le circuit de validation des offres : brouillon, en_attente (soumise
+// à un responsable), publie ; la base autorise aussi refuse (avec MotifRefus), annule et termine.
+// Tarif est en euros : une formation payante passe par le paiement (POST /api/commandes).
+// ValideParID désigne le responsable qui l'a publiée.
 type Formation struct {
 	ID                 int        `json:"id"`
 	Titre              string     `json:"titre"`
@@ -25,6 +31,8 @@ type Formation struct {
 	MotifRefus         *string    `json:"motif_refus,omitempty"`
 }
 
+// FormationEntree est le corps JSON de POST /api/formations et PUT /api/formations/{id}.
+// Statut n'est retenu que s'il vaut brouillon ou en_attente : on ne peut pas publier soi-même.
 type FormationEntree struct {
 	Titre              string     `json:"titre"`
 	Description        string     `json:"description"`
@@ -37,12 +45,15 @@ type FormationEntree struct {
 	Statut             string     `json:"statut"`
 }
 
+// colonnesFormation liste les colonnes lues par [scannerFormation], dans le même ordre.
 const colonnesFormation = `
 	id, titre, description, date_debut, date_fin, lieu,
 	nb_places, tarif, materiel_necessaire, statut,
 	createur_id, valide_par_id, motif_refus
 `
 
+// scannerFormation lit dans f une ligne sélectionnée avec [colonnesFormation]. Les textes NULL
+// deviennent des chaînes vides, les autres colonnes NULL des pointeurs nil.
 func scannerFormation(ligne interface{ Scan(...any) error }, f *Formation) error {
 	var description, lieu, materiel sql.NullString
 	var dateFin sql.NullTime
@@ -91,6 +102,9 @@ func scannerFormation(ligne interface{ Scan(...any) error }, f *Formation) error
 	return nil
 }
 
+// validerFormation contrôle les champs saisis (titre et date de début obligatoires, dates
+// cohérentes, au moins une place, tarif positif) et renvoie un message d'erreur,
+// ou une chaîne vide si tout est correct.
 func validerFormation(f FormationEntree) string {
 	if strings.TrimSpace(f.Titre) == "" {
 		return "titre obligatoire"
@@ -110,6 +124,9 @@ func validerFormation(f FormationEntree) string {
 	return ""
 }
 
+// gererListeFormations traite GET /api/formations, ouvert à tous, triée par date de début.
+// Les visiteurs et les membres ne voient que les formations publiées ; les salariés et
+// les administrateurs les voient toutes, brouillons compris.
 func (s *Serveur) gererListeFormations(w http.ResponseWriter, r *http.Request) {
 	requete := `SELECT ` + colonnesFormation + `
 		FROM formations WHERE statut = 'publie'
@@ -145,6 +162,8 @@ func (s *Serveur) gererListeFormations(w http.ResponseWriter, r *http.Request) {
 	envoyerJSON(w, http.StatusOK, formations)
 }
 
+// gererDetailFormation traite GET /api/formations/{id}. Une formation non publiée n'est visible
+// que des salariés et des administrateurs : les autres reçoivent 404, comme si elle n'existait pas.
 func (s *Serveur) gererDetailFormation(w http.ResponseWriter, r *http.Request) {
 	id, err := idDepuisChemin(r)
 	if err != nil {
@@ -180,6 +199,9 @@ func (s *Serveur) gererDetailFormation(w http.ResponseWriter, r *http.Request) {
 	envoyerJSON(w, http.StatusOK, f)
 }
 
+// gererCreationFormation traite POST /api/formations, réservé aux salariés et aux administrateurs.
+// La formation est créée en brouillon (ou en_attente si c'est demandé), avec l'appelant comme
+// créateur, et renvoyée avec le code 201.
 func (s *Serveur) gererCreationFormation(w http.ResponseWriter, r *http.Request) {
 	salarieID, _, ok := s.exigerSalarieOuAdmin(w, r)
 	if !ok {
@@ -229,6 +251,12 @@ func (s *Serveur) gererCreationFormation(w http.ResponseWriter, r *http.Request)
 	envoyerJSON(w, http.StatusCreated, f)
 }
 
+// gererModificationFormation traite PUT /api/formations/{id}.
+//
+// Seuls le créateur et les responsables (administrateurs compris) peuvent modifier la formation
+// (voir [Serveur.verifierDroitOffre]). Le nouveau statut est calculé par
+// [statutApresModificationOffre] : une formation publiée modifiée par un salarié non responsable
+// repasse en attente de validation. Si elle reste publiée, une nouvelle fiche PDF est archivée.
 func (s *Serveur) gererModificationFormation(w http.ResponseWriter, r *http.Request) {
 	salarieID, estResponsable, ok := s.exigerSalarieOuAdmin(w, r)
 	if !ok {
@@ -305,6 +333,9 @@ func (s *Serveur) gererModificationFormation(w http.ResponseWriter, r *http.Requ
 	envoyerJSON(w, http.StatusOK, f)
 }
 
+// gererSuppressionFormation traite DELETE /api/formations/{id}, réservé au créateur et aux
+// responsables (administrateurs compris). Il renvoie 204 sans contenu, ou 404 si la formation
+// n'existe pas.
 func (s *Serveur) gererSuppressionFormation(w http.ResponseWriter, r *http.Request) {
 	salarieID, estResponsable, ok := s.exigerSalarieOuAdmin(w, r)
 	if !ok {
@@ -342,6 +373,11 @@ func (s *Serveur) gererSuppressionFormation(w http.ResponseWriter, r *http.Reque
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// gererValidationFormation traite POST /api/formations/{id}/valider, réservé aux salariés
+// responsables et aux administrateurs (403 pour un salarié non responsable).
+//
+// Il publie une formation en attente de validation (409 si elle n'existe pas ou n'est pas
+// en_attente), enregistre le responsable, archive la fiche PDF et notifie le créateur.
 func (s *Serveur) gererValidationFormation(w http.ResponseWriter, r *http.Request) {
 	responsableID, estResponsable, ok := s.exigerSalarieOuAdmin(w, r)
 	if !ok {

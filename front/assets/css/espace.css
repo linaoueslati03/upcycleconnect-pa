@@ -1,44 +1,8 @@
-/* Transition douce entre deux pages des espaces (Chrome, Edge) : l'ancienne page se fond dans la nouvelle,
-   le menu latéral reste immobile au lieu d'être redessiné. Sans effet sur les navigateurs qui ne le gèrent pas. */
-@view-transition {
-    navigation: auto;
-}
+/* Espaces des utilisateurs connectés (pages de espace/ : particulier, professionnel, salarié),
+   chargée par espace/inclus/espace.php après style.css et transition-pages.css. Contient les grilles
+   et cartes cliquables du tableau de bord, les badges, filtres et listes, et le suivi des étapes d'un dépôt. */
 
-aside {
-    view-transition-name: menu-lateral;
-}
-
-::view-transition-group(menu-lateral) {
-    animation: none;
-}
-
-::view-transition-old(root) {
-    animation: 0.1s ease-out both sortie-page;
-}
-
-::view-transition-new(root) {
-    animation: 0.2s 0.03s ease-out both entree-page;
-}
-
-@keyframes sortie-page {
-    to {
-        opacity: 0;
-    }
-}
-
-@keyframes entree-page {
-    from {
-        opacity: 0;
-        transform: translateY(6px);
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    ::view-transition-old(root),
-    ::view-transition-new(root) {
-        animation: none;
-    }
-}
+/* === Menu latéral : espacement des liens === */
 
 aside ul {
     margin-top: 30px;
@@ -47,6 +11,8 @@ aside ul {
 aside li {
     margin-bottom: 4px;
 }
+
+/* === Grilles, cartes cliquables et chiffres clés === */
 
 .grille {
     display: grid;
@@ -72,6 +38,8 @@ aside li {
     font-weight: 600;
 }
 
+/* === Badges, filtres et listes === */
+
 .badge {
     display: inline-block;
     padding: 4px 11px;
@@ -80,11 +48,6 @@ aside li {
     color: var(--vert);
     font-size: 12px;
     font-weight: 600;
-}
-
-.badge-attente {
-    background: rgba(141, 110, 99, 0.15);
-    color: #8D6E63;
 }
 
 .barre-filtres {
@@ -117,6 +80,8 @@ aside li {
     border-bottom: 1px solid var(--bordure);
 }
 
+/* === Suivi des étapes d'un dépôt (espace/depots.php) === */
+
 .suivi-etapes {
     display: flex;
     gap: 8px;
@@ -140,6 +105,7 @@ aside li {
     color: white;
 }
 
+/* Codes d'ouverture et codes-barres des dépôts, en police à chasse fixe */
 .code {
     font-family: monospace;
     font-size: 16px;
@@ -147,42 +113,7 @@ aside li {
     letter-spacing: 1px;
 }
 
-.fond-modal {
-    position: fixed;
-    inset: 0;
-    z-index: 100;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 16px;
-    background: rgba(34, 43, 60, 0.6);
-}
-
-.modal {
-    width: 100%;
-    max-width: 520px;
-    padding: 0 36px 32px;
-    border-radius: var(--rayon);
-    background: var(--fond);
-    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25);
-    overflow: hidden;
-}
-
-.modal h2 {
-    margin: 0 -36px 24px;
-    padding: 22px 36px;
-    background: radial-gradient(ellipse 120% 160% at 50% 50%, var(--nuit-clair) 0%, var(--nuit) 100%);
-    color: #fff;
-    font-family: var(--police-titres);
-    font-size: 18px;
-    font-weight: 500;
-}
-
-.points-etapes {
-    margin: 20px 0;
-    color: var(--texte-doux);
-    font-size: 13px;
-}
+/* === Écrans étroits === */
 
 @media (max-width: 1000px) {
     .deux-colonnes {

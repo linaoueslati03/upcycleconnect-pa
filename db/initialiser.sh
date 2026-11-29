@@ -1,4 +1,7 @@
 #!/bin/sh
+# Initialise la base de développement : migrations puis données de démonstration (db/seeds).
+# Exécuté automatiquement par l'image postgres (monté dans /docker-entrypoint-initdb.d),
+# uniquement à la première création du volume de données.
 
 set -e
 

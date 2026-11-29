@@ -9,6 +9,11 @@ import (
 	"time"
 )
 
+// Evenement représente un événement organisé par UpcycleConnect (table evenements).
+// La même structure sert de corps JSON pour la création et la modification.
+//
+// Le statut suit le même circuit de validation que les formations et les ateliers
+// (brouillon, en_attente, publie…). ValideParID désigne le responsable qui l'a publié.
 type Evenement struct {
 	ID          int        `json:"id"`
 	Titre       string     `json:"titre"`
@@ -23,12 +28,22 @@ type Evenement struct {
 	MotifRefus  *string    `json:"motif_refus,omitempty"`
 }
 
+// colonnesEvenement liste les colonnes lues par [scannerEvenement], dans le même ordre.
 const colonnesEvenement = `id, titre, description, date_debut, date_fin, lieu, site, statut, createur_id, valide_par_id, motif_refus`
 
+// scannerEvenement lit dans e une ligne sélectionnée avec [colonnesEvenement]. Les textes
+// sont lus directement : la migration 012 les a rendus non nuls.
 func scannerEvenement(ligne interface{ Scan(...any) error }, e *Evenement) error {
 	return ligne.Scan(&e.ID, &e.Titre, &e.Description, &e.DateDebut, &e.DateFin, &e.Lieu, &e.Site, &e.Statut, &e.CreateurID, &e.ValideParID, &e.MotifRefus)
 }
 
+// verifierDroitOffre vérifie que l'utilisateur peut modifier ou supprimer une offre de la table
+// donnée (formations, ateliers ou evenements) : il doit en être le créateur ou être responsable.
+// Il renvoie le statut actuel de l'offre et true, ou écrit l'erreur (404, 403 ou 500) et
+// renvoie false.
+//
+// Le nom de la table est concaténé dans la requête : il vient toujours d'une constante du code,
+// jamais de la requête HTTP.
 func (s *Serveur) verifierDroitOffre(w http.ResponseWriter, table string, id, salarieID int, estResponsable bool) (string, bool) {
 	var createurID int
 	var statut string
@@ -48,6 +63,12 @@ func (s *Serveur) verifierDroitOffre(w http.ResponseWriter, table string, id, sa
 	return statut, true
 }
 
+// statutApresModificationOffre calcule le statut d'une offre après une modification.
+//
+// Une offre publiée reste publiée si un responsable la modifie ; sinon elle repasse en_attente
+// pour être revalidée. Une offre non publiée prend le statut demandé s'il vaut brouillon ou
+// en_attente, et garde son statut actuel sinon. Une modification ne peut donc jamais publier
+// une offre : seule la route de validation le fait.
 func statutApresModificationOffre(statutActuel, statutDemande string, estResponsable bool) string {
 	if statutActuel == "publie" {
 		if estResponsable {
@@ -61,6 +82,8 @@ func statutApresModificationOffre(statutActuel, statutDemande string, estRespons
 	return statutActuel
 }
 
+// statutModifiable renvoie le statut s'il fait partie de ceux qu'un salarié peut choisir
+// lui-même (brouillon ou en_attente), et une chaîne vide sinon.
 func statutModifiable(statut string) string {
 	if statut == "brouillon" || statut == "en_attente" {
 		return statut
@@ -68,6 +91,8 @@ func statutModifiable(statut string) string {
 	return ""
 }
 
+// validerEvenement vérifie que le titre et la date de début sont renseignés ; il renvoie
+// un message d'erreur, ou une chaîne vide.
 func validerEvenement(e Evenement) string {
 	if strings.TrimSpace(e.Titre) == "" {
 		return "titre obligatoire"
@@ -78,6 +103,9 @@ func validerEvenement(e Evenement) string {
 	return ""
 }
 
+// gererListeEvenements traite GET /api/evenements, ouvert à tous, triée par date de début.
+// Les visiteurs et les membres ne voient que les événements publiés ; les salariés et
+// les administrateurs les voient tous.
 func (s *Serveur) gererListeEvenements(w http.ResponseWriter, r *http.Request) {
 
 	requete := `SELECT ` + colonnesEvenement + ` FROM evenements WHERE statut = 'publie' ORDER BY date_debut ASC`
@@ -104,6 +132,8 @@ func (s *Serveur) gererListeEvenements(w http.ResponseWriter, r *http.Request) {
 	envoyerJSON(w, http.StatusOK, evenements)
 }
 
+// gererDetailEvenement traite GET /api/evenements/{id}. Un événement non publié n'est visible
+// que des salariés et des administrateurs : les autres reçoivent 404.
 func (s *Serveur) gererDetailEvenement(w http.ResponseWriter, r *http.Request) {
 	id, err := idDepuisChemin(r)
 	if err != nil {
@@ -132,6 +162,9 @@ func (s *Serveur) gererDetailEvenement(w http.ResponseWriter, r *http.Request) {
 	envoyerJSON(w, http.StatusOK, e)
 }
 
+// gererCreationEvenement traite POST /api/evenements, réservé aux salariés et aux administrateurs.
+// L'événement est créé en brouillon (ou en_attente si c'est demandé), avec l'appelant comme
+// créateur, et renvoyé avec le code 201.
 func (s *Serveur) gererCreationEvenement(w http.ResponseWriter, r *http.Request) {
 	salarieID, _, ok := s.exigerSalarieOuAdmin(w, r)
 	if !ok {
@@ -166,6 +199,9 @@ func (s *Serveur) gererCreationEvenement(w http.ResponseWriter, r *http.Request)
 	envoyerJSON(w, http.StatusCreated, e)
 }
 
+// gererModificationEvenement traite PUT /api/evenements/{id}, réservé au créateur et aux
+// responsables (voir [Serveur.verifierDroitOffre]). Le statut est recalculé par
+// [statutApresModificationOffre] ; si l'événement reste publié, une nouvelle fiche PDF est archivée.
 func (s *Serveur) gererModificationEvenement(w http.ResponseWriter, r *http.Request) {
 	salarieID, estResponsable, ok := s.exigerSalarieOuAdmin(w, r)
 	if !ok {
@@ -216,6 +252,8 @@ func (s *Serveur) gererModificationEvenement(w http.ResponseWriter, r *http.Requ
 	envoyerJSON(w, http.StatusOK, e)
 }
 
+// gererSuppressionEvenement traite DELETE /api/evenements/{id}, réservé au créateur et aux
+// responsables. Il renvoie 204 sans contenu, ou 404 si l'événement n'existe pas.
 func (s *Serveur) gererSuppressionEvenement(w http.ResponseWriter, r *http.Request) {
 	salarieID, estResponsable, ok := s.exigerSalarieOuAdmin(w, r)
 	if !ok {
@@ -245,6 +283,9 @@ func (s *Serveur) gererSuppressionEvenement(w http.ResponseWriter, r *http.Reque
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// gererValidationEvenement traite POST /api/evenements/{id}/valider, réservé aux salariés
+// responsables et aux administrateurs. Il publie un événement en_attente (409 sinon),
+// enregistre le responsable, archive la fiche PDF et notifie le créateur.
 func (s *Serveur) gererValidationEvenement(w http.ResponseWriter, r *http.Request) {
 	responsableID, estResponsable, ok := s.exigerSalarieOuAdmin(w, r)
 	if !ok {
@@ -278,7 +319,7 @@ func (s *Serveur) gererValidationEvenement(w http.ResponseWriter, r *http.Reques
 	}
 
 	s.archiverFicheOffre("evenement", e.ID, responsableID)
-	notifierUtilisateur(e.CreateurID, "Événement publiée !", "Ton offre « "+e.Titre+" » a été validée et publiée.")
+	notifierUtilisateur(e.CreateurID, "Événement publié !", "Ton offre « "+e.Titre+" » a été validée et publiée.")
 
 	envoyerJSON(w, http.StatusOK, e)
 }

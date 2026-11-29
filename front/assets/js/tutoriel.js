@@ -1,15 +1,27 @@
-// Tutoriel de première connexion (demandé par le sujet : « affichable à la première connexion,
-// bloquer l'utilisateur et utiliser des overlays »).
-// L'écran est assombri, une découpe met en lumière l'élément réel dont parle chaque étape,
-// et une bulle donne l'explication. Tant que la visite n'est pas terminée, le reste de la page
-// ne réagit pas aux clics. À la fin, l'API enregistre que le tutoriel a été vu.
-//
-// Une étape = { cle } pour une bulle centrée, ou { cle, cible } pour mettre un élément en lumière.
-// Les textes sont dans les fichiers de langue : tutoriel.<rôle>.<cle>.titre / .texte
+/**
+ * @file Tutoriel de première connexion (demandé par le sujet : « affichable à la première connexion,
+ * bloquer l'utilisateur et utiliser des overlays »). Chargé par inclus/entete.php, lancé par demarrerApp (api.js).
+ * L'écran est assombri, une découpe met en lumière l'élément réel dont parle chaque étape,
+ * et une bulle donne l'explication. Tant que la visite n'est pas terminée, le reste de la page
+ * ne réagit pas aux clics. À la fin, l'API enregistre que le tutoriel a été vu.
+ *
+ * Une étape = { cle } pour une bulle centrée, ou { cle, cible } pour mettre un élément en lumière.
+ * Les textes sont dans les fichiers de langue : tutoriel.<rôle>.<cle>.titre / .texte
+ * Routes API appelées : GET /api/moi (tutoriel déjà vu ?), PUT /api/moi/tutoriel.
+ */
 
-// Les liens du menu sont écrits sans « .php » (réécriture d'URL)
+/**
+ * Sélecteur CSS du lien du menu latéral vers une page. Les liens du menu sont écrits sans « .php »
+ * (réécriture d'URL), l'extension est donc retirée.
+ * @param {string} page - Nom du fichier de la page (ex. « depots.php »).
+ * @returns {string}
+ */
 const lienMenu = (page) => `aside a.nav-button[href="${page.replace(/\.php$/, "")}"]`;
 
+/**
+ * Étapes de la visite pour chaque rôle, dans l'ordre d'affichage.
+ * @type {Object<string, Array<{cle: string, cible: (string|undefined)}>>}
+ */
 const ETAPES_TUTORIEL = {
     particulier: [
         { cle: "bienvenue" },
@@ -57,10 +69,26 @@ const ETAPES_TUTORIEL = {
     ],
 };
 
+/**
+ * Marge, en pixels, autour de l'élément mis en lumière.
+ * @type {number}
+ */
 const MARGE_DECOUPE = 6;
+/**
+ * Écart, en pixels, entre la découpe et la bulle d'explication.
+ * @type {number}
+ */
 const ECART_BULLE = 16;
 
+/**
+ * Visite guidée affichée par-dessus la page : fond assombri, découpe autour de l'élément de l'étape
+ * et bulle d'explication avec les boutons Précédent / Suivant.
+ */
 class VisiteGuidee {
+    /**
+     * @param {string} role - Rôle connecté (choisit les textes tutoriel.<rôle>.*).
+     * @param {Array<Object>} etapes - Étapes à afficher.
+     */
     constructor(role, etapes) {
         this.role = role;
         this.etapes = etapes;
@@ -69,6 +97,10 @@ class VisiteGuidee {
         this.clavier = (evenement) => this.gererClavier(evenement);
     }
 
+    /**
+     * Crée les éléments de la visite, bloque la page (classe « modale-ouverte »), écoute le redimensionnement
+     * et le clavier, puis affiche la première étape. Les textes sont insérés plus tard avec textContent.
+     */
     demarrer() {
         this.fond = document.createElement("div");
         this.fond.className = "tuto-fond";
@@ -103,6 +135,9 @@ class VisiteGuidee {
         this.aller(0);
     }
 
+    /**
+     * Passe à l'étape suivante, ou termine la visite après la dernière.
+     */
     suivant() {
         if (this.index === this.etapes.length - 1) {
             this.terminer();
@@ -111,6 +146,12 @@ class VisiteGuidee {
         }
     }
 
+    /**
+     * Affiche une étape : textes traduits, points de progression, boutons, puis élément ciblé.
+     * Une cible absente ou cachée (entrée de menu non visible) donne une bulle centrée.
+     * La lecture de offsetWidth force le navigateur à recalculer la page, pour rejouer l'animation d'apparition.
+     * @param {number} index - Numéro de l'étape (à partir de 0) ; hors limites, rien ne se passe.
+     */
     aller(index) {
         if (index < 0 || index >= this.etapes.length) {
             return;
@@ -143,6 +184,10 @@ class VisiteGuidee {
         this.bulle.querySelector(".tuto-suivant").focus({ preventScroll: true });
     }
 
+    /**
+     * Positionne la découpe sur l'élément ciblé et la bulle à côté, sans jamais sortir de l'écran (16 px de marge).
+     * Rappelée à chaque redimensionnement de la fenêtre.
+     */
     placer() {
         const largeurEcran = window.innerWidth;
         const hauteurEcran = window.innerHeight;
@@ -194,6 +239,11 @@ class VisiteGuidee {
         this.bulle.dataset.cote = cote;
     }
 
+    /**
+     * Clavier pendant la visite (écouté en phase de capture, avant le reste de la page) : flèches pour naviguer,
+     * Tab qui boucle sur les boutons de la bulle, Échap neutralisé.
+     * @param {KeyboardEvent} evenement - Touche pressée.
+     */
     gererClavier(evenement) {
         // Échap ne ferme pas : la visite est bloquante, on en sort avec « Terminer »
         if (evenement.key === "Escape") {
@@ -215,6 +265,12 @@ class VisiteGuidee {
         }
     }
 
+    /**
+     * Termine la visite : retire les écouteurs et, après l'animation de sortie, les éléments ; enlève ?tutoriel
+     * de l'adresse ; enregistre que le tutoriel a été vu (PUT /api/moi/tutoriel) pour ne plus l'afficher.
+     * @async
+     * @returns {Promise<void>}
+     */
     async terminer() {
         window.removeEventListener("resize", this.repositionner);
         document.removeEventListener("keydown", this.clavier, true);
@@ -236,12 +292,21 @@ class VisiteGuidee {
     }
 }
 
+/**
+ * Lien pour revoir le tutoriel (page d'arrivée de l'espace avec ?tutoriel=1), exposé aux gabarits par demarrerApp.
+ * @returns {string}
+ */
 function lienTutoriel() {
     return `${ESPACES[roleConnecte()]}?tutoriel=1`;
 }
 
-// Appelée par demarrerApp() une fois la page affichée.
-// Ne démarre que sur la page d'arrivée de l'espace : à la première connexion, ou sur demande (?tutoriel=1).
+/**
+ * Lance le tutoriel si besoin. Appelée par demarrerApp() une fois la page affichée.
+ * Ne démarre que sur la page d'arrivée de l'espace, quand le mot de passe provisoire a déjà été changé :
+ * à la première connexion (tutoriel_vu faux dans GET /api/moi), ou sur demande (?tutoriel=1).
+ * @async
+ * @returns {Promise<void>}
+ */
 async function lancerTutorielSiBesoin() {
     const role = roleConnecte();
     const etapes = ETAPES_TUTORIEL[role];

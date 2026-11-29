@@ -1,6 +1,17 @@
 <?php
-// Mes annonces : déposer ou modifier une annonce (photos, matériau, projets potentiels), suivre sa validation,
-// voir qui a réservé un don et le marquer comme cédé.
+/**
+ * Mes annonces : déposer ou modifier une annonce et suivre ses annonces.
+ *
+ * Déposer ou modifier une annonce (photos, matériau, projets potentiels), suivre sa validation,
+ * voir qui a réservé un don et le marquer comme cédé. Une annonce pas encore validée n'a pas de photo
+ * publique : ses photos sont chargées avec le jeton.
+ *
+ * Rôles autorisés : particulier.
+ * Le contrôle du rôle dans le navigateur vient de espace/inclus/espace.php ; l'API vérifie aussi le rôle.
+ * Feuilles de style supplémentaires : projets.css et annonces.css.
+ *
+ * @see js/mes-annonces.js
+ */
 require "inclus/espace.php";
 $titrePage = "nav.mes_annonces";
 $feuillesStyle[] = "../assets/css/projets.css";
@@ -28,6 +39,7 @@ $feuillesStyle[] = "../assets/css/annonces.css";
             <p v-if="message" class="succes">{{ message }}</p>
             <p v-if="!chargement && annonces.length === 0" class="vide-annonces">{{ $t('annonces.aucune_mienne') }}</p>
 
+            <!-- Liste de mes annonces -->
             <ul class="mes-annonces-liste">
                 <li v-for="a in annonces" :key="a.id" class="ma-annonce">
                     <span class="photo-projet vignette-annonce" :class="'fond-' + (a.categorie || 'aucun')">
@@ -57,6 +69,7 @@ $feuillesStyle[] = "../assets/css/annonces.css";
                 </li>
             </ul>
 
+            <!-- Fenêtre modale : déposer ou modifier une annonce -->
             <fenetre-modale :ouverte="formulaireOuvert" :titre="formulaire.id ? $t('annonces.modifier') : $t('annonces.deposer')" @fermer="fermerFormulaire">
                 <form @submit.prevent="enregistrer">
                     <div class="form-group">

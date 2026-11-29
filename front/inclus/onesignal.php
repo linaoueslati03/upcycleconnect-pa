@@ -1,4 +1,13 @@
 <?php
+/**
+ * Chargement de OneSignal (notifications push du navigateur).
+ *
+ * Inclus par inclus/entete.php, donc dans toutes les pages des espaces et du back-office.
+ * L'identifiant de l'application vient de la variable d'environnement ONESIGNAL_APP_ID (chaîne vide si absente) ;
+ * il est encodé en JSON avec les options JSON_HEX_* pour ne jamais pouvoir fermer la balise <script>.
+ *
+ * @see assets/js/onesignal.js
+ */
 $appId = getenv('ONESIGNAL_APP_ID') ?: '';
 ?>
 <script>

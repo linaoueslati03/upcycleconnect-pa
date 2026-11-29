@@ -1,7 +1,15 @@
 <?php
-// En-tête des pages publiques secondaires (forum, projets) : langue, connexion, liens vers l'accueil et
-// entre les pages, titre de la page. La page définit $pagePublique ("forum" ou "projets"), $titrePublic et
-// $sousTitrePublic (clés de traduction), et son application Vue fournit lienConnexion et lienInscription.
+/**
+ * En-tête des pages publiques secondaires (forum, projets).
+ *
+ * Contient le choix de la langue, les boutons de connexion, les liens vers l'accueil et entre les pages,
+ * et le titre de la page. La page définit $pagePublique ("forum" ou "projets"), $titrePublic et
+ * $sousTitrePublic (clés de traduction), et son application Vue fournit lienConnexion et lienInscription.
+ * Le choix de la langue et le lien « Mon espace » viennent de la partie commune assets/js/vitrine.js.
+ * Ouvert à tous.
+ *
+ * @see assets/js/vitrine.js
+ */
 ?>
 <header class="bandeau bandeau-court">
 

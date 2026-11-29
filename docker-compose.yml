@@ -1,4 +1,8 @@
+# Environnement complet d'UpcycleConnect : base PostgreSQL, Adminer, front PHP/Apache et API Go.
+# Démarrage : docker compose up -d (les variables viennent du fichier .env, voir .env.example).
+# Ports exposés : 5433 (PostgreSQL), 8080 (Adminer), 8082 (front), 8081 (API).
 services:
+  # Base de données PostgreSQL.
   postgres:
     image: postgres:18
     container_name: upcycleconnect_db
@@ -7,18 +11,23 @@ services:
       POSTGRES_USER: ${DB_USER:-postgres}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
       POSTGRES_DB: ${DB_NAME:-upcycleconnect}
+    # Port 5433 sur la machine hôte, pour ne pas entrer en conflit avec un PostgreSQL local.
     ports:
       - "5433:5432"
     volumes:
+      # Données persistantes, scripts db/ en lecture seule, et script d'initialisation exécuté
+      # par l'image uniquement à la création du volume (migrations puis données de test).
       - pgdata:/var/lib/postgresql
       - ./db:/db:ro
       - ./db/initialiser.sh:/docker-entrypoint-initdb.d/initialiser.sh:ro
+    # L'API attend que la base réponde avant de démarrer (depends_on du service api).
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres}"]
       interval: 5s
       timeout: 5s
       retries: 5
 
+  # Interface web d'administration de la base.
   adminer:
     image: adminer
     container_name: upcycleconnect_adminer
@@ -28,6 +37,7 @@ services:
     depends_on:
       - postgres
 
+  # Front : pages PHP servies par Apache, dossier front monté en lecture seule.
   web:
     image: php:8.3-apache
     container_name: upcycleconnect_web
@@ -36,17 +46,20 @@ services:
     restart: unless-stopped
     ports:
       - "8082:80"
+    # Identifiant public OneSignal, transmis aux pages pour les notifications push (inclus/onesignal.php).
     environment:
       ONESIGNAL_APP_ID: ${ONESIGNAL_APP_ID:-}
     volumes:
       - ./front:/var/www/html:ro
 
+  # API Go, construite à partir de api/Dockerfile.
   api:
     build:
       context: ./api
     container_name: upcycleconnect_api
     restart: unless-stopped
     environment:
+      # Connexion à la base par le nom du service postgres, sur le port interne du réseau Docker.
       DB_HOST: postgres
       DB_PORT: 5432
       DB_USER: ${DB_USER:-postgres}
@@ -54,11 +67,13 @@ services:
       DB_NAME: ${DB_NAME:-upcycleconnect}
       ONESIGNAL_APP_ID: ${ONESIGNAL_APP_ID:-}
       ONESIGNAL_REST_API_KEY: ${ONESIGNAL_REST_API_KEY:-}
-     # Paiement Stripe
+      # Paiement Stripe (clé secrète et secret de signature du webhook).
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      # Adresse du front vers laquelle Stripe renvoie l'utilisateur après le paiement.
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:8082}
 
+      # Fichiers de langue du front, lus et modifiés par l'API (montés ci-dessous).
       DOSSIER_TRADUCTIONS: /traductions
     volumes:
       - ./front/assets/locales:/traductions
@@ -68,5 +83,6 @@ services:
       postgres:
         condition: service_healthy
 
+# Volume nommé qui conserve les données PostgreSQL entre deux redémarrages.
 volumes:
   pgdata:

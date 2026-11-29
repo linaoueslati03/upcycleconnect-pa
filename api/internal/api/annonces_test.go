@@ -5,6 +5,8 @@ import (
 	"testing"
 )
 
+// TestValiderProjetsPotentiels vérifie les règles des projets potentiels d'une annonce :
+// aucun ou jusqu'à trois projets, sans doublon et uniquement parmi la liste autorisée.
 func TestValiderProjetsPotentiels(t *testing.T) {
 	cas := []struct {
 		projets []string
@@ -24,7 +26,10 @@ func TestValiderProjetsPotentiels(t *testing.T) {
 	}
 }
 
-// Les filtres donnent des paramètres numérotés dans l'ordre, et la recherche réutilise le même paramètre.
+// TestConditionsAnnonces vérifie que les filtres de recherche produisent des paramètres
+// SQL numérotés dans l'ordre, que la recherche texte réutilise le même paramètre pour le
+// titre et la description, que le caractère % saisi est échappé, et qu'un type d'annonce
+// inconnu est ignoré.
 func TestConditionsAnnonces(t *testing.T) {
 	prix := 50.0
 	condition, parametres := filtresAnnonces{Type: "vente", Materiau: "bois", Projet: "meuble", Lieu: "Montreuil",
@@ -45,6 +50,8 @@ func TestConditionsAnnonces(t *testing.T) {
 	}
 }
 
+// TestMemeContenuProjets vérifie que memeContenu compare les projets potentiels comme
+// un ensemble : changer leur ordre ne renvoie pas l'annonce en validation, en retirer un oui.
 func TestMemeContenuProjets(t *testing.T) {
 	a := Annonce{Titre: "Palettes", Type: "don", ProjetsPotentiels: []string{"meuble", "jardin"}}
 	e := AnnonceEntree{Titre: "Palettes", Type: "don", ProjetsPotentiels: []string{"jardin", "meuble"}}
@@ -57,7 +64,8 @@ func TestMemeContenuProjets(t *testing.T) {
 	}
 }
 
-// Mes objets : un don réservé, un don remis et une vente payée n'ont pas le même état
+// TestEtatObjet vérifie l'état affiché dans « Mes objets » : un don réservé, un don remis
+// et une vente payée n'ont pas le même état.
 func TestEtatObjet(t *testing.T) {
 	cas := map[[2]string]string{
 		{"don", "reservee"}:   "reserve",

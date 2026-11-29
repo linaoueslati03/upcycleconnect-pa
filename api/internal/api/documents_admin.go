@@ -13,20 +13,31 @@ import (
 // et aux codes de dépôt (code d'ouverture du conteneur et code-barre de récupération).
 // Les PDF eux-mêmes se téléchargent avec GET /api/documents/{id}/pdf, qui contrôle déjà les droits.
 
+// elementsParPageDocuments est le nombre de lignes par page, pour les documents
+// comme pour les codes de dépôt.
 const elementsParPageDocuments = 20
 
+// typesDocument liste les types de documents archivés acceptés comme filtre ;
+// c'est aussi l'ordre des onglets de comptage par type.
 var typesDocument = []string{
 	"fiche_atelier", "fiche_evenement", "fiche_formation",
 	"attestation_inscription", "contrat", "document_administratif", "bon_depot", "facture",
 }
 
+// statutsDepotCodes liste les statuts de dépôt acceptés comme filtre de la liste
+// des codes.
 var statutsDepotCodes = []string{"validee", "deposee", "recuperee"}
 
+// PersonneLiee identifie un utilisateur lié à un document ou à un dépôt, avec son
+// prénom et son nom réunis dans Nom.
 type PersonneLiee struct {
 	ID  int    `json:"id"`
 	Nom string `json:"nom"`
 }
 
+// DocumentAdmin décrit un PDF archivé sans son contenu. Beneficiaire est
+// l'utilisateur concerné et Auteur celui qui l'a créé ; chacun vaut nil s'il
+// n'est pas renseigné.
 type DocumentAdmin struct {
 	ID           int           `json:"id"`
 	TypeDocument string        `json:"type_document"`
@@ -37,6 +48,9 @@ type DocumentAdmin struct {
 	DateCreation time.Time     `json:"date_creation"`
 }
 
+// PageDocumentsAdmin est la réponse de GET /api/admin/documents : une page de
+// documents, le nombre de documents par type (pour les onglets) et le total qui
+// correspond aux filtres.
 type PageDocumentsAdmin struct {
 	Documents []DocumentAdmin `json:"documents"`
 	ParType   []Comptage      `json:"par_type"`
@@ -45,6 +59,9 @@ type PageDocumentsAdmin struct {
 	ParPage   int             `json:"par_page"`
 }
 
+// CodeDepot décrit les codes d'un dépôt (code d'ouverture du conteneur et
+// code-barre de récupération), avec le déposant, le professionnel qui a récupéré
+// l'objet (nil sinon) et le site du conteneur.
 type CodeDepot struct {
 	DepotID          int           `json:"depot_id"`
 	DescriptionObjet string        `json:"description_objet"`
@@ -58,6 +75,8 @@ type CodeDepot struct {
 	DateRecuperation *time.Time    `json:"date_recuperation"`
 }
 
+// PageCodesDepot est la réponse de GET /api/admin/codes : une page de codes de
+// dépôt et le total qui correspond aux filtres.
 type PageCodesDepot struct {
 	Codes   []CodeDepot `json:"codes"`
 	Total   int         `json:"total"`
@@ -65,6 +84,8 @@ type PageCodesDepot struct {
 	ParPage int         `json:"par_page"`
 }
 
+// pageDepuisRequete lit le paramètre ?page= de l'adresse ; une valeur absente,
+// invalide ou inférieure à 1 donne la page 1.
 func pageDepuisRequete(r *http.Request) int {
 	page, err := strconv.Atoi(r.URL.Query().Get("page"))
 	if err != nil || page < 1 {
@@ -73,6 +94,10 @@ func pageDepuisRequete(r *http.Request) int {
 	return page
 }
 
+// motifRecherche transforme le paramètre ?recherche= en motif LIKE « %texte% »
+// en minuscules, ou renvoie une chaîne vide s'il est absent. Les caractères
+// spéciaux de LIKE (%, _ et \) tapés par l'utilisateur sont échappés pour être
+// cherchés tels quels.
 func motifRecherche(r *http.Request) string {
 	recherche := strings.TrimSpace(r.URL.Query().Get("recherche"))
 	if recherche == "" {
@@ -81,6 +106,8 @@ func motifRecherche(r *http.Request) string {
 	return "%" + echappementRecherche.Replace(strings.ToLower(recherche)) + "%"
 }
 
+// personne construit une [PersonneLiee] à partir des colonnes d'une jointure
+// externe, ou renvoie nil quand l'utilisateur est absent (id NULL).
 func personne(id *int, prenom, nom *string) *PersonneLiee {
 	if id == nil {
 		return nil
@@ -88,6 +115,14 @@ func personne(id *int, prenom, nom *string) *PersonneLiee {
 	return &PersonneLiee{ID: *id, Nom: strings.TrimSpace(*prenom + " " + *nom)}
 }
 
+// gererListeDocumentsAdmin traite GET /api/admin/documents (administrateur) : elle
+// renvoie une page de documents archivés, du plus récent au plus ancien, sans
+// leur contenu PDF mais avec leur taille.
+//
+// Paramètres facultatifs : recherche (dans le titre et les nom, prénom et e-mail
+// du bénéficiaire), type (un des [typesDocument], sinon 400) et page. Les
+// filtres sont ajoutés sous forme de paramètres SQL numérotés ($1, $2…), jamais
+// concaténés, ce qui empêche l'injection SQL.
 func (s *Serveur) gererListeDocumentsAdmin(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.exigerRole(w, r, roleAdministrateur); !ok {
 		return
@@ -163,6 +198,13 @@ func (s *Serveur) gererListeDocumentsAdmin(w http.ResponseWriter, r *http.Reques
 	envoyerJSON(w, http.StatusOK, resultat)
 }
 
+// gererListeCodesDepot traite GET /api/admin/codes (administrateur) : elle
+// renvoie une page des dépôts qui ont au moins un code (ouverture ou
+// code-barre), triés du plus récemment validé au plus ancien.
+//
+// Paramètres facultatifs : recherche (dans les codes, la description de l'objet,
+// le déposant et le site), statut (un des [statutsDepotCodes], sinon 400) et
+// page.
 func (s *Serveur) gererListeCodesDepot(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.exigerRole(w, r, roleAdministrateur); !ok {
 		return

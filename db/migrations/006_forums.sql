@@ -1,3 +1,6 @@
+-- Migration 006 : forum communautaire et sa modération.
+--
+-- Sujet de discussion ; un nouveau sujet attend la validation d'un modérateur (en_attente).
 CREATE TABLE forum_sujets (
     id SERIAL PRIMARY KEY,
     titre VARCHAR(150) NOT NULL,
@@ -6,6 +9,7 @@ CREATE TABLE forum_sujets (
     created_at TIMESTAMP DEFAULT now()
 );
 
+-- Messages postés dans un sujet, masquables par la modération (statut).
 CREATE TABLE forum_messages (
     id SERIAL PRIMARY KEY,
     sujet_id INT NOT NULL REFERENCES forum_sujets(id) ON DELETE CASCADE,
@@ -15,6 +19,7 @@ CREATE TABLE forum_messages (
     created_at TIMESTAMP DEFAULT now()
 );
 
+-- Signalements d'un message par un utilisateur, à traiter par la modération.
 CREATE TABLE forum_signalements (
     id SERIAL PRIMARY KEY,
     message_id INT NOT NULL REFERENCES forum_messages(id) ON DELETE CASCADE,
@@ -24,6 +29,7 @@ CREATE TABLE forum_signalements (
     created_at TIMESTAMP DEFAULT now()
 );
 
+-- Journal des actions de modération (cible_type et cible_id désignent le sujet ou le message concerné).
 CREATE TABLE moderation_actions (
     id SERIAL PRIMARY KEY,
     salarie_id INT NOT NULL REFERENCES salaries(utilisateur_id),

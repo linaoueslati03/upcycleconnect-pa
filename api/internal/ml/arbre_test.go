@@ -8,12 +8,17 @@ import (
 	"testing"
 )
 
+// casDeReference est un exemple du fichier cas_test.json, produit par le script
+// d'entraînement : les variables d'un acteur, la classe et les probabilités
+// (dans l'ordre de [Modele.Classes]) calculées par scikit-learn.
 type casDeReference struct {
 	Variables    Variables `json:"variables"`
 	Classe       string    `json:"classe"`
 	Probabilites []float64 `json:"probabilites"`
 }
 
+// chargerModele charge le modèle intégré au binaire et arrête le test en cas
+// d'erreur.
 func chargerModele(t *testing.T) *Modele {
 	t.Helper()
 	m, err := Charger()
@@ -23,6 +28,8 @@ func chargerModele(t *testing.T) *Modele {
 	return m
 }
 
+// TestModeleValide vérifie que le modèle intégré se charge, compte 6 classes,
+// porte une version et que l'encodage produit autant de valeurs que de colonnes.
 func TestModeleValide(t *testing.T) {
 	m := chargerModele(t)
 	if len(m.Classes) != 6 {
@@ -36,6 +43,10 @@ func TestModeleValide(t *testing.T) {
 	}
 }
 
+// TestCasDeReference vérifie que la prédiction Go donne, pour chaque cas de
+// cas_test.json, la même classe et les mêmes probabilités (à 1e-12 près) que
+// scikit-learn : c'est la preuve que l'arbre et l'encodage ont été reproduits
+// fidèlement.
 func TestCasDeReference(t *testing.T) {
 	m := chargerModele(t)
 	donnees, err := os.ReadFile("cas_test.json")
@@ -67,6 +78,8 @@ func TestCasDeReference(t *testing.T) {
 	}
 }
 
+// TestProbabilitesTriees vérifie que les probabilités renvoyées sont triées de la
+// plus forte à la plus faible et qu'il y en a une par classe.
 func TestProbabilitesTriees(t *testing.T) {
 	m := chargerModele(t)
 	prediction := m.Predire(Variables{Role: "professionnel", NbAchatsAnnonces: 6, DerniereDemande: "achat_annonce"})
@@ -80,6 +93,9 @@ func TestProbabilitesTriees(t *testing.T) {
 	}
 }
 
+// TestValeursInconnues vérifie qu'un acteur dont le site ou la catégorie
+// préférée n'existaient pas à l'entraînement obtient quand même une prédiction
+// (toutes ses colonnes indicatrices valent alors 0).
 func TestValeursInconnues(t *testing.T) {
 	m := chargerModele(t)
 	prediction := m.Predire(Variables{
@@ -91,6 +107,8 @@ func TestValeursInconnues(t *testing.T) {
 	}
 }
 
+// TestJamaisPremiumPourUnParticulier vérifie la règle métier selon laquelle la
+// classe premium n'est jamais prédite pour un particulier.
 func TestJamaisPremiumPourUnParticulier(t *testing.T) {
 	m := chargerModele(t)
 	for _, v := range []Variables{
@@ -104,6 +122,9 @@ func TestJamaisPremiumPourUnParticulier(t *testing.T) {
 	}
 }
 
+// TestChemin vérifie que le chemin de décision n'est pas vide, ne dépasse pas la
+// profondeur de l'arbre, commence par la question de la racine et que le sens
+// noté à la première étape correspond bien à la comparaison avec le seuil.
 func TestChemin(t *testing.T) {
 	m := chargerModele(t)
 	prediction := m.Predire(Variables{Role: "professionnel", NbAchatsAnnonces: 2, NbFormations: 3})
@@ -119,6 +140,9 @@ func TestChemin(t *testing.T) {
 	}
 }
 
+// TestModeleInvalideRefuse vérifie que [ChargerDepuis] refuse un modèle dont un
+// nœud désigne un enfant ou une colonne inexistants, ainsi qu'un JSON illisible.
+// Les modèles invalides sont fabriqués en altérant le JSON du vrai modèle.
 func TestModeleInvalideRefuse(t *testing.T) {
 	m := chargerModele(t)
 	original, err := json.Marshal(m)

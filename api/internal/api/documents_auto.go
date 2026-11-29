@@ -20,13 +20,16 @@ import (
 // La génération se fait après l'enregistrement de l'action : si le PDF échoue, l'action reste faite
 // et l'erreur est notée dans les journaux.
 
+// libellesTypeOffre donne le libellé affiché dans les PDF pour chaque type d'offre.
 var libellesTypeOffre = map[string]string{
 	"atelier":   "Atelier",
 	"evenement": "Événement",
 	"formation": "Formation",
 }
 
-// Fiche d'une prestation : renvoie aussi son titre et son statut (la route vérifie les droits avec).
+// construireFicheOffre produit le PDF de la fiche d'une prestation (atelier, evenement ou
+// formation) sans l'enregistrer. Il renvoie aussi son titre et son statut, avec lesquels
+// la route de téléchargement vérifie les droits.
 func (s *Serveur) construireFicheOffre(typeOffre string, id int) (titre, statut string, contenu []byte, err error) {
 	table, ok := tableParTypeOffre[typeOffre]
 	if !ok {
@@ -63,6 +66,9 @@ func (s *Serveur) construireFicheOffre(typeOffre string, id int) (titre, statut 
 	return titre, statut, contenu, err
 }
 
+// genererFicheOffre construit la fiche d'une offre, l'archive dans la table documents
+// (type fiche_<type>) et renvoie l'identifiant du document. Chaque appel crée un nouveau
+// document : une offre republiée après modification a donc plusieurs fiches successives.
 func (s *Serveur) genererFicheOffre(typeOffre string, id, auteurID int) (int, error) {
 	titre, _, contenu, err := s.construireFicheOffre(typeOffre, id)
 	if err != nil {
@@ -72,7 +78,9 @@ func (s *Serveur) genererFicheOffre(typeOffre string, id, auteurID int) (int, er
 		nil, &typeOffre, &id, nil, auteurID, contenu)
 }
 
-// Attestation d'inscription : renvoie aussi l'inscription (la route vérifie le propriétaire avec).
+// construireAttestation produit le PDF de l'attestation d'une inscription sans l'enregistrer.
+// Il renvoie aussi l'inscription, avec laquelle la route de téléchargement vérifie
+// le propriétaire, et le titre de l'offre.
 func (s *Serveur) construireAttestation(inscriptionID int) (inscription Inscription, titreOffre string, contenu []byte, err error) {
 	err = s.db.QueryRow(`
 		SELECT id, utilisateur_id, type_offre, offre_id, date_inscription, statut_paiement, montant_paye
@@ -109,7 +117,9 @@ func (s *Serveur) construireAttestation(inscriptionID int) (inscription Inscript
 	return inscription, titreOffre, contenu, err
 }
 
-// Une seule attestation automatique par inscription : si elle existe déjà, on renvoie son numéro.
+// genererAttestation archive l'attestation d'une inscription dans la table documents et renvoie
+// l'identifiant du document. Il n'y a qu'une attestation automatique par inscription :
+// si elle existe déjà, son identifiant est renvoyé sans en créer une autre.
 func (s *Serveur) genererAttestation(inscriptionID, auteurID int) (int, error) {
 	var existant int
 	err := s.db.QueryRow(`SELECT id FROM documents
@@ -129,7 +139,10 @@ func (s *Serveur) genererAttestation(inscriptionID, auteurID int) (int, error) {
 		&inscription.UtilisateurID, &inscription.TypeOffre, &inscription.OffreID, &inscription.ID, auteurID, contenu)
 }
 
-// Bon de dépôt : les codes envoyés au particulier après validation de sa demande (un seul par dépôt).
+// genererBonDepot archive le bon de dépôt d'un dépôt validé et renvoie l'identifiant du document.
+// Le bon donne au particulier le code d'ouverture du conteneur et le code-barre de récupération.
+// Il n'y en a qu'un par dépôt (s'il existe déjà, son identifiant est renvoyé), et il est refusé
+// tant que le dépôt n'a pas de codes.
 func (s *Serveur) genererBonDepot(depotID, auteurID int) (int, error) {
 	var existant int
 	err := s.db.QueryRow("SELECT id FROM documents WHERE type_document = 'bon_depot' AND depot_id = $1 LIMIT 1", depotID).
@@ -194,8 +207,9 @@ func (s *Serveur) genererBonDepot(depotID, auteurID int) (int, error) {
 	return id, err
 }
 
-// Code-barre Code 128 centré, avec le code en clair dessous : c'est lui que le professionnel scanne
-// (caméra du téléphone ou douchette) pour retirer l'objet du conteneur.
+// dessinerCodeBarre ajoute au PDF un code-barre Code 128 centré, avec le code en clair dessous :
+// c'est lui que le professionnel scanne (caméra du téléphone ou douchette) pour retirer l'objet
+// du conteneur. texte convertit une chaîne pour la police du PDF.
 func dessinerCodeBarre(pdf *fpdf.Fpdf, texte func(string) string, code string) {
 	const largeur, hauteur = 110.0, 28.0
 	gauche, _, droite, _ := pdf.GetMargins()
@@ -212,20 +226,24 @@ func dessinerCodeBarre(pdf *fpdf.Fpdf, texte func(string) string, code string) {
 	pdf.CellFormat(0, 6, texte("Code-barre à présenter au professionnel qui récupère l'objet"), "", 1, "C", false, 0, "")
 }
 
-// Lance une génération automatique sans jamais bloquer l'action qui l'a déclenchée.
+// archiverAutomatiquement lance une génération de document sans jamais faire échouer l'action
+// qui l'a déclenchée : une erreur est seulement écrite dans les journaux, avec la description.
 func archiverAutomatiquement(description string, generer func() (int, error)) {
 	if _, err := generer(); err != nil {
 		log.Printf("archivage automatique impossible (%s) : %v", description, err)
 	}
 }
 
+// archiverFicheOffre archive la fiche d'une offre qui vient d'être publiée, sans bloquer
+// la réponse en cas d'erreur (voir [archiverAutomatiquement]).
 func (s *Serveur) archiverFicheOffre(typeOffre string, id, auteurID int) {
 	archiverAutomatiquement(fmt.Sprintf("fiche %s %d", typeOffre, id), func() (int, error) {
 		return s.genererFicheOffre(typeOffre, id, auteurID)
 	})
 }
 
-// Rattrapage : génère une fois les PDF manquants pour ce qui existait avant la génération automatique.
+// BilanRattrapage est la réponse de [Serveur.gererRattrapageDocuments] : le nombre de documents
+// générés de chaque sorte et le nombre d'erreurs.
 type BilanRattrapage struct {
 	Fiches       int `json:"fiches"`
 	Attestations int `json:"attestations"`
@@ -233,6 +251,8 @@ type BilanRattrapage struct {
 	Erreurs      int `json:"erreurs"`
 }
 
+// idsManquants exécute une requête qui sélectionne deux colonnes et renvoie les lignes sous forme
+// de paires de valeurs brutes (int64 pour les entiers, string pour les textes).
 func (s *Serveur) idsManquants(requete string) ([][2]any, error) {
 	lignes, err := s.db.Query(requete)
 	if err != nil {
@@ -250,6 +270,12 @@ func (s *Serveur) idsManquants(requete string) ([][2]any, error) {
 	return resultat, lignes.Err()
 }
 
+// gererRattrapageDocuments traite POST /api/admin/documents/rattrapage, réservé aux administrateurs.
+//
+// Il génère une fois les PDF manquants pour ce qui existait avant la génération automatique :
+// fiches des offres publiées ou terminées, attestations de toutes les inscriptions, bons des dépôts
+// qui ont des codes. Une erreur sur un document est journalisée et comptée sans arrêter les autres.
+// Il renvoie un [BilanRattrapage].
 func (s *Serveur) gererRattrapageDocuments(w http.ResponseWriter, r *http.Request) {
 	adminID, ok := s.exigerRole(w, r, roleAdministrateur)
 	if !ok {

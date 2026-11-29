@@ -1,3 +1,14 @@
+"""Extrait le dataset d'entraînement du modèle de prédiction de la prochaine demande.
+
+Pour plusieurs dates de coupure mensuelles, la fonction SQL variables_acteurs donne l'état de chaque
+acteur à cette date (uniquement à partir du passé) ; la cible est le type de sa première demande
+dans les « horizon » jours suivants. Les acteurs sans demande dans cette période sont écartés.
+Le résultat est écrit dans un CSV lu par entrainer.py.
+
+Utilisation :
+    python3 extraire_dataset.py [--mois 12] [--horizon 60] [--date-reference AAAA-MM-JJ] [--sortie fichier.csv]
+"""
+
 import argparse
 import csv
 import sys
@@ -10,8 +21,10 @@ import psycopg
 from config import parametres_connexion
 from profils import TYPES_DEMANDE
 
+# Dossier du script (sciences/).
 DOSSIER = Path(__file__).resolve().parent
 
+# Variables explicatives, dans l'ordre des colonnes du CSV (mêmes noms que dans variables_acteurs).
 VARIABLES = [
     "role",
     "premium",
@@ -31,8 +44,11 @@ VARIABLES = [
     "site_principal",
 ]
 COLONNES = ["utilisateur_id", "coupure"] + VARIABLES + ["cible"]
+# En dessous de ce nombre de lignes, le dataset est jugé trop petit pour un entraînement fiable.
 LIGNES_MINIMUM = 500
 
+# Une ligne par acteur et par coupure, avec le type de sa prochaine demande comme cible.
+# La catégorie préférée est convertie de l'identifiant en code de matériau.
 REQUETE = """
     WITH coupures AS (
         SELECT %(derniere)s::timestamp - make_interval(months => k) AS coupure
@@ -61,6 +77,7 @@ REQUETE = """
 
 
 def lire_arguments():
+    """Lit les options de la ligne de commande."""
     parser = argparse.ArgumentParser(description="Extrait le dataset d'entraînement du modèle de prédiction.")
     parser.add_argument("--mois", type=int, default=12, help="nombre de dates de coupure mensuelles (défaut : 12)")
     parser.add_argument("--horizon", type=int, default=60,
@@ -73,6 +90,7 @@ def lire_arguments():
 
 
 def afficher_resume(lignes):
+    """Affiche le nombre de lignes par coupure et la répartition des classes, avec des avertissements."""
     print(f"{len(lignes)} lignes")
     par_coupure = Counter(ligne[1] for ligne in lignes)
     print("Par coupure :", ", ".join(f"{c.isoformat()} {n}" for c, n in sorted(par_coupure.items())))
@@ -86,6 +104,11 @@ def afficher_resume(lignes):
 
 
 def main():
+    """Point d'entrée : vérifie la migration 022, exécute la requête et écrit le CSV.
+
+    La dernière coupure est placée « horizon » jours avant la date de référence, pour que la
+    période observée après chaque coupure soit complète.
+    """
     args = lire_arguments()
     reference = datetime.combine(args.date_reference, time())
     derniere = reference - timedelta(days=args.horizon)

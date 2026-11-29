@@ -1,7 +1,9 @@
 /* Projets d'upcycling : galerie publique (projets.php) et « Mes projets » (espace/projets.php).
+   espace/annonces.php et espace/mes-annonces.php la chargent aussi (photos, étiquettes, couleurs de matériau).
    Photos avant / après, frise des étapes, étiquettes de matériau (une couleur par matériau).
    Sans photo, la place de l'image garde la couleur du matériau, avec de fines rayures. */
 
+/* Une couleur par matériau : fond des photos manquantes, étiquettes et filtres */
 :root {
     --materiau-bois: #8D6E63;
     --materiau-metal: #546072;
@@ -229,6 +231,7 @@
     line-height: 1.25;
 }
 
+/* Description coupée après 3 lignes (line-clamp, encore préfixé -webkit-) */
 .description-vedette {
     display: -webkit-box;
     overflow: hidden;
@@ -743,6 +746,8 @@
     background: var(--vert-clair);
 }
 
+/* Masqué visuellement mais toujours atteignable au clavier et lu par les lecteurs d'écran
+   (display: none le retirerait de la navigation) */
 .champ-cache {
     position: absolute;
     width: 1px;

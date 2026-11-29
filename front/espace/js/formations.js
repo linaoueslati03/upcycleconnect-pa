@@ -1,3 +1,17 @@
+/**
+ * @file Application Vue de la page « Formations » (espace/formations.php), réservée aux salariés :
+ * liste des formations filtrable par statut, création et modification (brouillon ou envoi en validation),
+ * validation par un responsable et suppression.
+ * L'adresse /espace/formations?modifier=12 ouvre directement le formulaire de modification.
+ * Routes API appelées : GET /api/formations (toutes les formations pour un salarié),
+ * GET /api/formations/{id}, POST /api/formations, PUT et DELETE /api/formations/{id},
+ * POST /api/formations/{id}/valider (responsable seulement, sinon 403).
+ */
+
+/**
+ * Crée les valeurs d'un formulaire de formation vide (brouillon gratuit).
+ * @returns {Object} La formation vide.
+ */
 function formationVide() {
     return {
         titre: "",
@@ -12,7 +26,15 @@ function formationVide() {
     };
 }
 
+/**
+ * Application Vue de la page, créée et montée sur #app par demarrerApp (api.js)
+ * une fois le menu filtré selon le rôle et les traductions chargées.
+ */
 demarrerApp({
+    /**
+     * État de la page : `editionId` vaut l'identifiant de la formation modifiée, ou null pour une création.
+     * @returns {Object}
+     */
     data() {
         return {
             formations: [],
@@ -30,6 +52,10 @@ demarrerApp({
     },
 
     computed: {
+        /**
+         * Formations correspondant au statut choisi dans les filtres (toutes pour « tous »).
+         * @returns {Array<Object>}
+         */
         formationsFiltres() {
             if (this.statutSelectionne === "tous") {
                 return this.formations;
@@ -41,6 +67,10 @@ demarrerApp({
         },
     },
 
+    /**
+     * Charge les formations, et ouvre le formulaire de modification si l'adresse contient ?modifier=.
+     * @returns {void}
+     */
     mounted() {
         this.chargerFormations();
         const aModifier = new URLSearchParams(window.location.search).get("modifier");
@@ -49,10 +79,18 @@ demarrerApp({
         }
     },
 
+    /**
+     * Méthodes de la page ; formaterDate et formaterStatut viennent de outils.js.
+     */
     methods: {
         formaterDate,
         formaterStatut,
 
+        /**
+         * Charge la liste des formations.
+         * @async
+         * @returns {Promise<void>}
+         */
         async chargerFormations() {
             this.chargement = true;
             this.erreur = "";
@@ -73,19 +111,10 @@ demarrerApp({
             }
         },
 
-        convertirDate(date) {
-            if (!date) {
-                return "";
-            }
-
-            const d = new Date(date);
-            const decalage = d.getTimezoneOffset() * 60000;
-
-            return new Date(d.getTime() - decalage)
-                .toISOString()
-                .slice(0, 16);
-        },
-
+        /**
+         * Ouvre le formulaire vide pour créer une formation.
+         * @returns {void}
+         */
         ouvrirCreation() {
             this.editionId = null;
             this.formation = formationVide();
@@ -94,6 +123,13 @@ demarrerApp({
             this.formulaireOuvert = true;
         },
 
+        /**
+         * Charge une formation et ouvre le formulaire prérempli ; les valeurs absentes sont remplacées
+         * par des valeurs par défaut pour que les champs restent contrôlés.
+         * @async
+         * @param {number|string} id - Identifiant de la formation (chaîne quand il vient de l'adresse).
+         * @returns {Promise<void>}
+         */
         async modifierFormation(id) {
             this.erreur = "";
             this.succes = "";
@@ -112,8 +148,8 @@ demarrerApp({
                 this.formation = {
                     titre: f.titre ?? "",
                     description: f.description ?? "",
-                    date_debut: this.convertirDate(f.date_debut),
-                    date_fin: this.convertirDate(f.date_fin),
+                    date_debut: versChampDate(f.date_debut),
+                    date_fin: versChampDate(f.date_fin),
                     lieu: f.lieu ?? "",
                     nb_places: f.nb_places ?? null,
                     tarif: Number(f.tarif ?? 0),
@@ -127,6 +163,12 @@ demarrerApp({
             }
         },
 
+        /**
+         * Vérifie que la date de fin n'est pas avant la date de début, convertit les dates en ISO 8601,
+         * puis crée (POST) ou modifie (PUT) la formation. Un nombre de places vide est envoyé à null (sans limite).
+         * @async
+         * @returns {Promise<void>}
+         */
         async enregistrer() {
             this.erreurFormulaire = "";
             this.succes = "";
@@ -177,6 +219,13 @@ demarrerApp({
             }
         },
 
+        /**
+         * Publie une formation en attente de validation. Réservé à un salarié responsable :
+         * l'API refuse les autres (403) et le message d'erreur est alors affiché.
+         * @async
+         * @param {number} id - Identifiant de la formation.
+         * @returns {Promise<void>}
+         */
         async valider(id) {
             this.erreur = "";
 
@@ -196,6 +245,12 @@ demarrerApp({
             }
         },
 
+        /**
+         * Supprime une formation après confirmation.
+         * @async
+         * @param {number} id - Identifiant de la formation.
+         * @returns {Promise<void>}
+         */
         async supprimer(id) {
             if (!confirm(t("commun.confirmer_suppression"))) {
                 return;

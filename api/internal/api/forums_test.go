@@ -6,6 +6,8 @@ import (
 	"testing"
 )
 
+// Lecteurs types utilisés par les tests du forum : un visiteur non connecté, deux membres
+// (le particulier d'ID 7 est l'auteur des sujets testés) et deux modérateurs.
 var (
 	visiteur    = lecteurForum{}
 	particulier = lecteurForum{ID: 7, Role: roleParticulier}
@@ -14,7 +16,9 @@ var (
 	admin       = lecteurForum{ID: 1, Role: roleAdministrateur}
 )
 
-// Le tableau « qui voit quoi » de forums.go, case par case.
+// TestAccesSujet vérifie, case par case, le tableau « qui voit quoi » de forums.go :
+// le code renvoyé par [accesSujet] pour chaque lecteur selon le statut et la visibilité
+// du sujet (0 = lecture permise, 401 = se connecter, 404 = sujet invisible).
 func TestAccesSujet(t *testing.T) {
 	const auteur = 7 // le particulier est l'auteur des sujets testés
 	cas := []struct {
@@ -48,6 +52,9 @@ func TestAccesSujet(t *testing.T) {
 	}
 }
 
+// TestFiltreSujetsVisibles vérifie que [filtreSujetsVisibles] limite un visiteur aux sujets
+// publics validés sans paramètre SQL, et qu'un membre voit aussi les sujets réservés aux
+// membres et ses propres sujets en attente, avec son identifiant au numéro de paramètre demandé.
 func TestFiltreSujetsVisibles(t *testing.T) {
 	filtre, valeurs := filtreSujetsVisibles(visiteur, 4)
 	if !strings.Contains(filtre, "f.statut = 'valide'") || !strings.Contains(filtre, "f.visibilite = 'public'") {
@@ -69,6 +76,8 @@ func TestFiltreSujetsVisibles(t *testing.T) {
 	}
 }
 
+// TestTexteValide vérifie que [texteValide] refuse un texte vide ou trop long et compte les
+// caractères accentués comme un seul caractère, et non en octets.
 func TestTexteValide(t *testing.T) {
 	if texteValide("   ", 10) {
 		t.Error("un texte vide (espaces seulement) doit être refusé")
@@ -81,14 +90,17 @@ func TestTexteValide(t *testing.T) {
 	}
 }
 
+// TestEchappementLike vérifie que [echappementLike] échappe %, _ et la barre oblique
+// inverse, pour qu'une recherche les prenne au pied de la lettre.
 func TestEchappementLike(t *testing.T) {
 	if obtenu := echappementLike.Replace(`100%_\`); obtenu != `100\%\_\\` {
 		t.Errorf("les caractères spéciaux de LIKE doivent être échappés, obtenu %q", obtenu)
 	}
 }
 
-// L'index ne compte que les sujets validés, et seulement les publics pour un visiteur
-// (les sujets en attente d'un membre n'entrent pas dans les chiffres des catégories).
+// TestFiltreSujetsIndex vérifie que l'index ne compte que les sujets validés, et seulement
+// les publics pour un visiteur (les sujets en attente d'un membre n'entrent pas dans les
+// chiffres des catégories).
 func TestFiltreSujetsIndex(t *testing.T) {
 	if f := filtreSujetsIndex(visiteur); !strings.Contains(f, "f.visibilite = 'public'") || !strings.Contains(f, "f.statut = 'valide'") {
 		t.Errorf("visiteur : sujets publics validés seulement, obtenu %q", f)

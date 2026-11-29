@@ -27,16 +27,30 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+# Nombre de fiches par type d'offre et d'attestations générées en mode démonstration.
 NB_FICHES_PAR_TYPE = 3
 NB_ATTESTATIONS = 12
 
 
 class Api:
+    """Client minimal de l'API UpcycleConnect, qui garde le jeton de session après la connexion."""
+
     def __init__(self, base):
+        """Prépare le client pour l'adresse de base de l'API (par exemple http://localhost:8081/api)."""
         self.base = base.rstrip("/")
         self.jeton = None
 
     def appeler(self, methode, chemin, corps=None):
+        """Appelle une route de l'API en JSON et renvoie la réponse décodée.
+
+        Args:
+            methode (str): méthode HTTP.
+            chemin (str): chemin de la route, relatif à l'adresse de base.
+            corps (dict | None): corps de la requête, envoyé en JSON.
+
+        Raises:
+            RuntimeError: si l'API répond par une erreur HTTP (code et message dans le texte).
+        """
         donnees = json.dumps(corps).encode() if corps is not None else None
         requete = urllib.request.Request(self.base + chemin, data=donnees, method=methode)
         requete.add_header("Content-Type", "application/json")
@@ -50,10 +64,16 @@ class Api:
             raise RuntimeError(f"{methode} {chemin} → {erreur.code} {message}") from None
 
     def connecter(self, email, mot_de_passe):
+        """Se connecte avec POST /login et garde le jeton pour l'en-tête Authorization des appels suivants."""
         self.jeton = self.appeler("POST", "/login", {"email": email, "mot_de_passe": mot_de_passe})["token"]
 
 
 def chercher_utilisateur(api, recherche, role_id=None):
+    """Recherche un utilisateur par la route admin GET /utilisateurs.
+
+    Returns:
+        dict | None: l'utilisateur dont l'e-mail correspond exactement, sinon le premier résultat, sinon None.
+    """
     parametres = {"recherche": recherche}
     if role_id:
         parametres["role_id"] = role_id
@@ -63,6 +83,7 @@ def chercher_utilisateur(api, recherche, role_id=None):
 
 
 def generer_fiches(api):
+    """Génère la fiche PDF des premières offres publiées de chaque type et renvoie leur nombre."""
     nb = 0
     for type_offre, chemin in (("formation", "/formations"), ("atelier", "/ateliers"), ("evenement", "/evenements")):
         offres = api.appeler("GET", chemin)
@@ -76,6 +97,7 @@ def generer_fiches(api):
 
 
 def generer_attestations(api):
+    """Génère des attestations d'inscription et renvoie leur nombre (NB_ATTESTATIONS au plus)."""
     # Aucune route ne liste les inscriptions : on essaie des numéros répartis sur la plage
     # (les inscriptions ont des identifiants séquentiels) et on ignore ceux qui n'existent pas.
     nb = 0
@@ -92,6 +114,11 @@ def generer_attestations(api):
 
 
 def generer_contrats(api, comptes):
+    """Archive des contrats et documents administratifs pour les comptes de test et quelques professionnels.
+
+    Returns:
+        int: nombre de documents créés.
+    """
     modeles = []
     pro = comptes.get("pro")
     if pro:
@@ -138,6 +165,7 @@ def generer_contrats(api, comptes):
 
 
 def main():
+    """Point d'entrée : connexion administrateur, puis rattrapage ou génération de démonstration."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--email", required=True, help="e-mail d'un compte administrateur")
     parser.add_argument("--api", default="http://localhost:8081/api", help="adresse de l'API")

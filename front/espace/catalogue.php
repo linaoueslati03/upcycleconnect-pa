@@ -1,7 +1,18 @@
 <?php
-// Catalogue des formations, ateliers et événements, présenté comme un agenda :
-// « À la une » (les prochaines formations), onglets À venir / Mes inscriptions / Passées, recherche et filtres,
-// sessions groupées par mois, et une fiche détaillée (à droite sur grand écran, en plein écran sinon).
+/**
+ * Catalogue des formations, ateliers et événements, présenté comme un agenda.
+ *
+ * « À la une » (les prochaines formations), onglets À venir / Mes inscriptions / Passées, recherche et filtres,
+ * sessions groupées par mois, et une fiche détaillée (à droite sur grand écran, en plein écran sinon).
+ * L'inscription à une session payante passe par une commande (page paiement) ; les sessions passées donnent
+ * accès à l'attestation.
+ *
+ * Rôles autorisés : particulier.
+ * Le contrôle du rôle dans le navigateur vient de espace/inclus/espace.php ; l'API vérifie aussi le rôle.
+ * Données : GET /api/catalogue, POST /api/inscriptions. Feuille de style supplémentaire : catalogue.css.
+ *
+ * @see js/catalogue.js
+ */
 require "inclus/espace.php";
 $titrePage = "nav.catalogue";
 $feuillesStyle[] = "../assets/css/catalogue.css";

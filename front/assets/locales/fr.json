@@ -856,7 +856,7 @@
                 "stocks": "Objets disponibles dans les conteneurs en temps réel"
             },
             "depuis": "Abonné depuis",
-            "echeance": "Prochaine échéance",
+            "echeance": "Valable jusqu'au",
             "freemium": "Vous utilisez l'offre Freemium.",
             "mois": "mois",
             "montant": "Montant",
@@ -915,6 +915,7 @@
         "tutoriel_explication": "Revoir la présentation des fonctionnalités de votre espace."
     },
     "connexion": {
+        "aide_mot_de_passe": "Contactez un administrateur UpcycleConnect : il vous attribuera un mot de passe provisoire, que vous devrez changer à votre prochaine connexion.",
         "creer_compte": "Créer un compte",
         "espace_indisponible": "Votre espace n'est pas encore disponible.",
         "mot_de_passe_oublie": "Vous avez oublié votre mot de passe ?",
@@ -930,7 +931,7 @@
     },
     "contrats": {
         "abonnement_freemium": "Offre Freemium (gratuite).",
-        "abonnement_premium": "{montant} par mois · prochaine échéance le {date}",
+        "abonnement_premium": "{montant} pour un mois · valable jusqu'au {date}",
         "campagnes": {
             "aide": "La campagne dure un mois. Le budget va de 100 à 500 € par mois.",
             "arretee": "Campagne arrêtée.",

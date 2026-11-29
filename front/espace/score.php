@@ -1,4 +1,15 @@
 <?php
+/**
+ * Mon score : Upcycling Score du particulier.
+ *
+ * Score actuel, historique des points gagnés et barème des actions qui rapportent des points.
+ *
+ * Rôles autorisés : particulier.
+ * Le contrôle du rôle dans le navigateur vient de espace/inclus/espace.php ; l'API vérifie aussi le rôle.
+ * Données : GET /api/moi/score, GET /api/moi/score/historique, GET /api/score/bareme.
+ *
+ * @see js/score.js
+ */
 require "inclus/espace.php";
 $titrePage = "nav.score";
 ?>
@@ -21,6 +32,7 @@ $titrePage = "nav.score";
 
             <p v-if="erreur" class="erreur">{{ erreur }}</p>
 
+            <!-- Score, historique et barème -->
             <div class="deux-colonnes">
 
                 <section class="carte">

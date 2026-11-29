@@ -1,7 +1,34 @@
+/**
+ * @file Socle JavaScript commun à toutes les pages qui utilisent Vue (pages publiques, espaces connectés, administration).
+ * Chargé après config.js, Vue 3 et vue-i18n (inclus/entete.php, ou directement par les pages publiques).
+ *
+ * Il fournit :
+ * - la session côté navigateur (jeton, identifiant, rôle et langue gardés dans localStorage) ;
+ * - {@link appelerApi}, la seule fonction par laquelle les scripts appellent l'API Go (ajoute le jeton,
+ *   renvoie vers la connexion si la session a expiré) ;
+ * - les traductions (instance vue-i18n {@link i18n}, fonction {@link t}, fichiers JSON mis en cache) ;
+ * - {@link demarrerApp}, qui crée et monte l'application Vue de la page avec les propriétés globales communes ;
+ * - le contrôle d'accès des pages ({@link exigerConnexion}) et la déconnexion.
+ *
+ * Routes API appelées ici : GET /api/langues, PUT /api/moi/langue, POST /api/logout
+ * (et toute route passée à appelerApi par les autres scripts).
+ */
+
+/**
+ * Rôle de l'utilisateur connecté, tel que renvoyé par /login et gardé dans le navigateur.
+ * Sert seulement à adapter l'affichage : les droits réels sont vérifiés par l'API à chaque requête.
+ * @returns {?string} « administrateur », « salarie », « particulier », « professionnel », ou null si personne n'est connecté.
+ */
 function roleConnecte() {
     return localStorage.getItem("role");
 }
 
+/**
+ * Prépare le menu latéral de la page.
+ * Cache les entrées dont l'attribut data-roles ne contient pas le rôle connecté, marque le lien de la page
+ * courante comme actif (classe « actif » et aria-current pour les lecteurs d'écran) et fait pointer le logo
+ * vers la première entrée visible du menu.
+ */
 function afficherMenuDuRole() {
     const role = roleConnecte();
     const elements = document.querySelectorAll("aside li[data-roles]:not([data-roles=''])");
@@ -26,6 +53,10 @@ function afficherMenuDuRole() {
     }
 }
 
+/**
+ * Efface la session gardée dans le navigateur (jeton, identifiant, rôle, obligation de changer de mot de passe).
+ * La langue choisie est volontairement conservée.
+ */
 function oublierConnexion() {
     localStorage.removeItem("token");
     localStorage.removeItem("user_id");
@@ -33,7 +64,15 @@ function oublierConnexion() {
     localStorage.removeItem("changer_mot_de_passe");
 }
 
-// Après /login (page de connexion ou fin d'inscription) : garde la session dans le navigateur
+/**
+ * Garde la session dans le navigateur après un /login réussi (page de connexion ou fin d'inscription).
+ * @param {Object} resultat - Réponse JSON de POST /api/login.
+ * @param {string} resultat.token - Jeton de session, renvoyé ensuite dans l'en-tête Authorization.
+ * @param {number} resultat.id - Identifiant de l'utilisateur.
+ * @param {string} resultat.role - Rôle de l'utilisateur.
+ * @param {string} [resultat.langue] - Langue enregistrée dans son compte, si elle existe.
+ * @param {boolean} [resultat.doit_changer_mot_de_passe] - Vrai pour un compte créé avec un mot de passe provisoire.
+ */
 function enregistrerConnexion(resultat) {
     localStorage.setItem("token", resultat.token);
     localStorage.setItem("user_id", resultat.id);
@@ -46,15 +85,23 @@ function enregistrerConnexion(resultat) {
     }
 }
 
-// Page où revenir après la connexion ou l'inscription (ex. ?retour=/forum?sujet=12).
-// Seule une adresse de ce site est acceptée (un chemin qui commence par une seule « / »),
-// pour qu'un lien piégé ne puisse pas renvoyer vers un autre site.
+/**
+ * Page où revenir après la connexion ou l'inscription (ex. ?retour=/forum?sujet=12).
+ * Seule une adresse de ce site est acceptée (un chemin qui commence par une seule « / », sans « // » ni « /\ »),
+ * pour qu'un lien piégé ne puisse pas renvoyer vers un autre site (redirection ouverte).
+ * @returns {string} Le chemin de retour, ou une chaîne vide s'il est absent ou refusé.
+ */
 function adresseDeRetour() {
     const retour = new URLSearchParams(window.location.search).get("retour") || "";
     return /^\/(?![\/\\])/.test(retour) ? retour : "";
 }
 
-// Ajoute le paramètre « retour » de la page actuelle à une adresse (lien connexion ↔ inscription)
+/**
+ * Ajoute le paramètre « retour » de la page actuelle à une adresse, pour le transmettre d'une page à l'autre
+ * (lien connexion vers inscription et inverse). Exposée aux gabarits Vue par {@link demarrerApp}.
+ * @param {string} adresse - Adresse de destination, avec ou sans paramètres.
+ * @returns {string} L'adresse complétée, ou inchangée s'il n'y a pas de retour valide.
+ */
 function avecRetour(adresse) {
     const retour = adresseDeRetour();
     if (!retour) {
@@ -63,23 +110,45 @@ function avecRetour(adresse) {
     return adresse + (adresse.includes("?") ? "&" : "?") + "retour=" + encodeURIComponent(retour);
 }
 
+/**
+ * Page « Mon compte » adaptée au rôle connecté (administration ou espace utilisateur).
+ * @returns {string} Chemin de la page.
+ */
 function pageMonCompte() {
     return roleConnecte() === "administrateur" ? "/admin/mon-compte" : "/espace/mon-compte";
 }
 
+/**
+ * Indique si l'utilisateur doit encore remplacer son mot de passe provisoire.
+ * @returns {boolean}
+ */
 function doitChangerMotDePasse() {
     return localStorage.getItem("changer_mot_de_passe") === "1";
 }
 
+/**
+ * Langue d'affichage choisie dans ce navigateur, ou la langue par défaut.
+ * @returns {string} Code de langue (ex. « fr »).
+ */
 function langueCourante() {
     return localStorage.getItem("langue") || LANGUE_PAR_DEFAUT;
 }
 
+/**
+ * Enregistre la langue dans le navigateur puis recharge la page pour l'afficher entièrement dans cette langue.
+ * @param {string} code - Code de la nouvelle langue.
+ */
 function changerLangue(code) {
     localStorage.setItem("langue", code);
     window.location.reload();
 }
 
+/**
+ * Instance vue-i18n partagée par toute la page (API Composition, d'où legacy: false).
+ * Les messages sont chargés plus tard par {@link chargerTraductions} ; une clé absente dans la langue choisie
+ * est cherchée dans la langue par défaut, sans avertissement dans la console.
+ * @type {Object}
+ */
 const i18n = VueI18n.createI18n({
     legacy: false,
     locale: langueCourante(),
@@ -89,8 +158,17 @@ const i18n = VueI18n.createI18n({
     fallbackWarn: false,
 });
 
+/**
+ * Fonction de traduction utilisable hors des gabarits Vue (scripts, messages d'erreur).
+ * @type {function(string, Object=): string}
+ */
 const { t } = i18n.global;
 
+/**
+ * Lit les traductions d'une langue gardées dans localStorage lors d'une visite précédente.
+ * @param {string} code - Code de la langue.
+ * @returns {?Object} Les messages, ou null s'ils sont absents ou illisibles.
+ */
 function traductionsEnCache(code) {
     try {
         return JSON.parse(localStorage.getItem(`traductions_${code}`));
@@ -99,6 +177,14 @@ function traductionsEnCache(code) {
     }
 }
 
+/**
+ * Télécharge le fichier de traduction d'une langue, le donne à vue-i18n et le garde en cache.
+ * « no-cache » oblige le navigateur à vérifier auprès du serveur qu'il a la dernière version.
+ * Un cache plein (localStorage) est ignoré sans bloquer l'affichage.
+ * @async
+ * @param {string} code - Code de la langue.
+ * @returns {Promise<boolean>} Vrai si les messages ont été chargés.
+ */
 async function telechargerMessages(code) {
     try {
         const reponse = await fetch(`${LOCALES_URL}/${code}.json`, { cache: "no-cache" });
@@ -117,8 +203,15 @@ async function telechargerMessages(code) {
     }
 }
 
-// Les traductions déjà connues sont utilisées tout de suite (la page s'affiche sans attendre le réseau),
-// puis rafraîchies en arrière-plan : une traduction modifiée apparaît dès qu'elle est téléchargée.
+/**
+ * Charge les messages d'une langue.
+ * Les traductions déjà connues sont utilisées tout de suite (la page s'affiche sans attendre le réseau),
+ * puis rafraîchies en arrière-plan : une traduction modifiée apparaît dès qu'elle est téléchargée.
+ * Sans cache, on attend le téléchargement.
+ * @async
+ * @param {string} code - Code de la langue.
+ * @returns {Promise<void>}
+ */
 async function chargerMessages(code) {
     const enCache = traductionsEnCache(code);
     if (enCache) {
@@ -133,12 +226,22 @@ async function chargerMessages(code) {
     await telechargerMessages(code);
 }
 
+/**
+ * Charge la langue par défaut (secours) et la langue choisie, puis traduit les éléments hors de Vue.
+ * @async
+ * @returns {Promise<void>}
+ */
 async function chargerTraductions() {
     const codes = new Set([LANGUE_PAR_DEFAUT, langueCourante()]);
     await Promise.all([...codes].map(chargerMessages));
     traduireElementsStatiques();
 }
 
+/**
+ * Traduit les éléments du HTML qui ne sont pas gérés par Vue (menu, en-tête, titre de l'onglet) :
+ * texte des éléments [data-t], texte alternatif des images [data-t-alt], et titre de la page
+ * (balise title[data-titre]). Met aussi à jour l'attribut lang de la page.
+ */
 function traduireElementsStatiques() {
     document.documentElement.lang = langueCourante();
     document.querySelectorAll("[data-t]").forEach((element) => {
@@ -153,6 +256,12 @@ function traduireElementsStatiques() {
     }
 }
 
+/**
+ * Remplit le sélecteur de langue (#selecteur-langue) avec les langues actives renvoyées par
+ * GET /api/langues, puis l'affiche. Si l'API ne répond pas, le sélecteur reste caché.
+ * @async
+ * @returns {Promise<void>}
+ */
 async function preparerSelecteurLangue() {
     const selecteur = document.getElementById("selecteur-langue");
     if (!selecteur) {
@@ -174,6 +283,13 @@ async function preparerSelecteurLangue() {
     }
 }
 
+/**
+ * Change de langue. Si l'utilisateur est connecté, la langue est aussi enregistrée dans son compte
+ * (PUT /api/moi/langue) pour être retrouvée à la prochaine connexion, sur n'importe quel appareil.
+ * @async
+ * @param {string} code - Code de la langue choisie.
+ * @returns {Promise<void>}
+ */
 async function choisirLangue(code) {
     if (localStorage.getItem("token")) {
         await appelerApi("/moi/langue", { method: "PUT", body: JSON.stringify({ code }) });
@@ -181,6 +297,19 @@ async function choisirLangue(code) {
     changerLangue(code);
 }
 
+/**
+ * Point d'entrée de chaque page Vue : prépare le menu, charge les traductions, puis crée et monte
+ * l'application sur l'élément #app.
+ *
+ * Propriétés globales ajoutées pour tous les gabarits : langueCourante, roleConnecte, avecRetour, lienTutoriel,
+ * ainsi que le composant <fenetre-modale> si fenetre-modale.js est chargé. Les modules facultatifs
+ * (tutoriel.js, notifications-site.js) sont détectés avec typeof, ce qui permet d'utiliser api.js sur des
+ * pages qui ne les chargent pas. La classe « app-prete » est ajoutée sur body une fois l'application montée,
+ * pour signaler que la page est prête (aucune feuille de style ne s'en sert pour l'instant).
+ * @async
+ * @param {Object} options - Options de l'application Vue (data, computed, methods, mounted…).
+ * @returns {Promise<void>}
+ */
 async function demarrerApp(options) {
     afficherMenuDuRole();
     await chargerTraductions();
@@ -204,8 +333,14 @@ async function demarrerApp(options) {
     }
 }
 
-// Recherche au fil de la frappe : n'appelle fonction qu'une fois que l'utilisateur
-// a cessé de taper pendant « delai » millisecondes (évite une requête par touche).
+/**
+ * Renvoie une version différée d'une fonction (anti-rebond), pour la recherche au fil de la frappe :
+ * la fonction n'est appelée qu'une fois que l'utilisateur a cessé de taper pendant « delai » millisecondes,
+ * ce qui évite une requête par touche.
+ * @param {Function} fonction - Fonction à différer.
+ * @param {number} [delai=300] - Délai d'attente en millisecondes.
+ * @returns {Function} La fonction différée, qui reçoit les mêmes paramètres.
+ */
 function differer(fonction, delai = 300) {
     let minuteur;
     return (...parametres) => {
@@ -214,9 +349,20 @@ function differer(fonction, delai = 300) {
     };
 }
 
-// PDF archivés : l'API exige le jeton dans l'en-tête, un simple lien <a href> ne suffit donc pas.
-// On récupère le fichier avec le jeton, puis on l'ouvre dans un onglet ou on le télécharge.
-// L'onglet est ouvert tout de suite (pendant le clic) pour ne pas être bloqué par le navigateur.
+/**
+ * Ouvre ou télécharge un PDF archivé (facture, contrat, document).
+ * L'API exige le jeton dans l'en-tête, un simple lien <a href> ne suffit donc pas : on récupère le fichier
+ * avec le jeton, puis on l'ouvre dans un onglet ou on le télécharge. L'onglet est ouvert tout de suite
+ * (pendant le clic) pour ne pas être bloqué par le navigateur. L'adresse temporaire du fichier est libérée
+ * après une minute.
+ * @async
+ * @param {string} chemin - Route de l'API qui renvoie le PDF (sans le préfixe /api).
+ * @param {Object} [options]
+ * @param {string} [options.nomFichier="document.pdf"] - Nom proposé lors du téléchargement.
+ * @param {boolean} [options.telecharger=false] - Vrai pour télécharger, faux pour ouvrir dans un onglet.
+ * @returns {Promise<void>}
+ * @throws {Error} Avec le message d'erreur de l'API si le fichier n'a pas pu être récupéré.
+ */
 async function recupererPdf(chemin, { nomFichier = "document.pdf", telecharger = false } = {}) {
     const onglet = telecharger ? null : window.open("", "_blank");
     try {
@@ -245,6 +391,17 @@ async function recupererPdf(chemin, { nomFichier = "document.pdf", telecharger =
     }
 }
 
+/**
+ * Appelle l'API Go ; tous les scripts du front passent par cette fonction.
+ * Ajoute l'en-tête Content-Type JSON et, si l'utilisateur est connecté, son jeton dans l'en-tête Authorization.
+ * Si l'API répond 401 alors qu'un jeton était envoyé (session expirée ou révoquée), la session locale est
+ * effacée et l'utilisateur renvoyé vers la page de connexion.
+ * Attention : les en-têtes éventuellement passés dans options.headers sont remplacés par ceux-ci.
+ * @async
+ * @param {string} chemin - Route de l'API sans le préfixe /api (ex. « /annonces »).
+ * @param {Object} [options={}] - Options de fetch (method, body déjà converti en JSON…).
+ * @returns {Promise<Response>} La réponse brute : l'appelant vérifie reponse.ok et lit le JSON.
+ */
 async function appelerApi(chemin, options = {}) {
     const entetes = { "Content-Type": "application/json" };
     const token = localStorage.getItem("token");
@@ -261,6 +418,13 @@ async function appelerApi(chemin, options = {}) {
     return reponse;
 }
 
+/**
+ * Contrôle d'accès d'une page, appelé en tête de page (inclus/entete.php) avec les rôles autorisés.
+ * Renvoie vers la connexion si personne n'est connecté, vers la page « Accès refusé » (403) si le rôle
+ * ne convient pas, et vers « Mon compte » tant qu'un mot de passe provisoire n'a pas été changé.
+ * Ce contrôle ne sert qu'au confort de navigation : l'API vérifie elle-même les droits de chaque requête.
+ * @param {...string} roles - Rôles autorisés à voir la page.
+ */
 function exigerConnexion(...roles) {
     if (!localStorage.getItem("token")) {
         window.location.href = PAGE_CONNEXION;
@@ -276,6 +440,12 @@ function exigerConnexion(...roles) {
     }
 }
 
+/**
+ * Déconnecte l'utilisateur : invalide le jeton côté serveur (POST /api/logout, erreur réseau ignorée),
+ * détache l'appareil de OneSignal si ce module est chargé, efface la session locale et renvoie vers la connexion.
+ * @async
+ * @returns {Promise<void>}
+ */
 async function deconnecter() {
     try {
         await appelerApi("/logout", { method: "POST" });

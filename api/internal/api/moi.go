@@ -9,6 +9,14 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
+// MonCompte est la fiche renvoyée à l'utilisateur connecté sur son propre compte :
+// les champs communs d'[Utilisateur], complétés de ceux qui ne concernent que lui.
+//
+// TutorielVu indique si le tutoriel de première connexion a déjà été vu.
+// DoitChangerMotDePasse est vrai après une réinitialisation par un administrateur : tant
+// qu'il l'est, l'API refuse les autres routes (voir utilisateurConnecte) et le front demande
+// à l'utilisateur de choisir un nouveau mot de passe. Abonnement, Siret et
+// AdresseEntreprise concernent les comptes professionnels.
 type MonCompte struct {
 	Utilisateur
 	TutorielVu            bool    `json:"tutoriel_vu"`
@@ -18,11 +26,14 @@ type MonCompte struct {
 	AdresseEntreprise     *string `json:"adresse_entreprise"`
 }
 
+// MotDePasseEntree est le corps JSON attendu par PUT /api/moi/mot-de-passe.
 type MotDePasseEntree struct {
 	AncienMotDePasse  string `json:"ancien_mot_de_passe"`
 	NouveauMotDePasse string `json:"nouveau_mot_de_passe"`
 }
 
+// MonCompteEntree est le corps JSON attendu par PUT /api/moi ; LanguePrefereeID peut
+// être null pour revenir à la langue par défaut.
 type MonCompteEntree struct {
 	Nom              string `json:"nom"`
 	Prenom           string `json:"prenom"`
@@ -30,6 +41,9 @@ type MonCompteEntree struct {
 	LanguePrefereeID *int   `json:"langue_preferee_id"`
 }
 
+// gererMonCompte traite GET /api/moi, réservée à un utilisateur connecté (401 sinon) :
+// elle renvoie son [MonCompte]. Cette route reste accessible quand un changement de mot
+// de passe est exigé, pour que le front puisse le détecter.
 func (s *Serveur) gererMonCompte(w http.ResponseWriter, r *http.Request) {
 	utilisateurID, err := s.utilisateurConnecte(r)
 	if err != nil {
@@ -58,6 +72,10 @@ func (s *Serveur) gererMonCompte(w http.ResponseWriter, r *http.Request) {
 	envoyerJSON(w, http.StatusOK, u)
 }
 
+// gererModificationMonCompte traite PUT /api/moi, réservée à un utilisateur connecté :
+// il modifie ses nom, prénom, e-mail et langue préférée (corps [MonCompteEntree]).
+// Elle renvoie l'[Utilisateur] mis à jour ; 400 si un champ obligatoire manque ou si
+// l'e-mail est invalide, 409 si l'e-mail est déjà pris (voir gererErreurPostgres).
 func (s *Serveur) gererModificationMonCompte(w http.ResponseWriter, r *http.Request) {
 	utilisateurID, err := s.utilisateurConnecte(r)
 	if err != nil {
@@ -71,6 +89,8 @@ func (s *Serveur) gererModificationMonCompte(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	// Même forme qu'à l'inscription (minuscules, sans espaces), pour que la connexion retrouve le compte
+	entree.Email = normaliserEmail(entree.Email)
 	if strings.TrimSpace(entree.Nom) == "" || strings.TrimSpace(entree.Prenom) == "" || strings.TrimSpace(entree.Email) == "" {
 		envoyerErreur(w, http.StatusBadRequest, "champs obligatoires manquants")
 		return
@@ -101,6 +121,8 @@ func (s *Serveur) gererModificationMonCompte(w http.ResponseWriter, r *http.Requ
 	envoyerJSON(w, http.StatusOK, u)
 }
 
+// gererTutorielVu traite PUT /api/moi/tutoriel, réservée à un utilisateur connecté :
+// elle note que le tutoriel a été vu (et à quelle date), pour ne plus l'afficher.
 func (s *Serveur) gererTutorielVu(w http.ResponseWriter, r *http.Request) {
 	utilisateurID, err := s.utilisateurConnecte(r)
 	if err != nil {
@@ -120,6 +142,12 @@ func (s *Serveur) gererTutorielVu(w http.ResponseWriter, r *http.Request) {
 	envoyerJSON(w, http.StatusOK, map[string]string{"message": "tutoriel marqué comme vu"})
 }
 
+// gererChangementMotDePasse traite PUT /api/moi/mot-de-passe, réservée à un utilisateur
+// connecté (corps [MotDePasseEntree]). Le nouveau mot de passe doit respecter les règles
+// de validerMotDePasse et l'ancien doit être correct, sinon 400.
+//
+// Le nouveau mot de passe est enregistré haché avec bcrypt, et l'obligation de changer
+// de mot de passe (après une réinitialisation) est levée.
 func (s *Serveur) gererChangementMotDePasse(w http.ResponseWriter, r *http.Request) {
 	utilisateurID, err := s.utilisateurConnecte(r)
 	if err != nil {

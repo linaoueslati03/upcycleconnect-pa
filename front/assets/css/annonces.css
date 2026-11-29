@@ -1,5 +1,8 @@
-/* Annonces (espace/annonces.php), comme un site de petites annonces. Les photos, les couleurs de matériau
-   et les étiquettes viennent de projets.css (mêmes teintes partout : bois brun, textile bleu…). */
+/* Annonces (espace/annonces.php) et « Mes annonces » (espace/mes-annonces.php), comme un site de petites
+   annonces ; chargée par ces deux pages après style.css, espace.css et projets.css. Les photos, les couleurs
+   de matériau et les étiquettes viennent de projets.css (mêmes teintes partout : bois brun, textile bleu…). */
+
+/* ---------- Onglets ---------- */
 
 .onglets-annonces {
     margin-bottom: 18px;
@@ -106,6 +109,7 @@
     gap: 14px;
 }
 
+/* Contour de focus visible au clavier sur tous les éléments interactifs de la page */
 .page-annonces :is(.onglets-annonces button, .ligne-filtres button, .ligne-filtres select, .carte-annonce-espace,
     .fermer-fiche, .miniatures button):focus-visible {
     outline: 3px solid #8295ae;
@@ -121,6 +125,7 @@
     align-items: start;
 }
 
+/* Grand écran : quand une annonce est choisie, la fiche occupe une colonne à droite de la grille */
 @media (min-width: 1200px) {
     .mise-en-page-annonces.avec-fiche {
         grid-template-columns: minmax(0, 1fr) 380px;
@@ -520,7 +525,8 @@
     }
 }
 
-/* Hors grand écran : la fiche s'ouvre en plein écran par-dessus la grille */
+/* Hors grand écran : la fiche devient un panneau fixé à droite, par-dessus la grille
+   (pleine largeur sur téléphone) ; z-index 50 pour passer au-dessus des cartes */
 @media (max-width: 1199px) {
     .fiche-annonce {
         position: fixed;
@@ -532,6 +538,8 @@
         box-shadow: -10px 0 40px rgba(20, 30, 45, 0.25);
     }
 }
+
+/* ---------- Mobile ---------- */
 
 @media (max-width: 600px) {
     .grille-annonces-espace {

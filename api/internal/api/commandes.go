@@ -16,15 +16,23 @@ import (
 	"github.com/stripe/stripe-go/v82/checkout/session"
 )
 
-// Achats : paiement des formations, objets, abonnements et campagnes publicitaires via Stripe Checkout.
+// Ce fichier gère les achats : paiement des formations, objets, abonnements et campagnes publicitaires via Stripe Checkout.
 //
-// Le paiement est confirmé exclusivement par le webhook Stripe, qui appelle confirmerCommande().
-// Les réservations restent actives pendant 25 heures, durée maximale d'une session Checkout.
+// Le paiement est confirmé exclusivement par le webhook Stripe (stripe.go), qui appelle
+// confirmerCommande : le retour du navigateur sur la page de succès ne suffit pas, car il
+// peut être falsifié. Les réservations restent actives pendant 25 heures, un peu plus que
+// la durée de vie par défaut d'une session Checkout (24 heures).
+//
+// Cycle de vie d'une commande : en_attente, puis payee, annulee ou expiree.
 
+// dureeReservationStripe est le délai de paiement d'une commande, pendant lequel l'objet,
+// la place ou la campagne reste réservé.
 const (
 	dureeReservationStripe = 25 * time.Hour
 )
 
+// designationsCommande donne, pour chaque type de commande, le début de la ligne
+// « Désignation » de la facture.
 var designationsCommande = map[string]string{
 	"formation":  "Formation",
 	"vente":      "Achat de l'objet",
@@ -32,7 +40,8 @@ var designationsCommande = map[string]string{
 	"publicite":  "Campagne publicitaire (1 mois) pour",
 }
 
-// Préfixe chaque colonne d'une liste « a, b, c » (pour les requêtes avec jointure).
+// prefixer ajoute prefixe devant chaque colonne d'une liste « a, b, c », par exemple
+// « c.a, c.b, c.c », pour réutiliser [colonnesCommande] dans une requête avec jointure.
 func prefixer(colonnes, prefixe string) string {
 	morceaux := strings.Split(colonnes, ",")
 	for i, m := range morceaux {
@@ -41,12 +50,16 @@ func prefixer(colonnes, prefixe string) string {
 	return strings.Join(morceaux, ", ")
 }
 
+// Erreurs renvoyées par la confirmation et l'annulation des commandes.
 var (
 	errCommandeIntrouvable = errors.New("commande introuvable")
 	errCommandeTerminee    = errors.New("cette commande n'est plus en attente de paiement")
 	errCommandeExpiree     = errors.New("le délai de paiement est dépassé, la réservation a été annulée")
 )
 
+// Commande représente un achat payé par Stripe. Type vaut formation, vente, abonnement ou
+// publicite ; ReferenceID désigne selon le type la formation, l'annonce, le professionnel
+// ou la campagne publicitaire. FactureID n'est rempli qu'à la lecture d'une commande payée.
 type Commande struct {
 	ID             int        `json:"id"`
 	UtilisateurID  int        `json:"utilisateur_id"`
@@ -62,6 +75,9 @@ type Commande struct {
 	FactureID      *int       `json:"facture_id"`
 }
 
+// CommandeEntree est le corps JSON attendu par POST /api/commandes. Pour une campagne
+// publicitaire, ReferenceID est ignoré : CibleType et CibleID désignent l'élément mis en
+// avant (projet ou annonce) et Montant le budget mensuel choisi.
 type CommandeEntree struct {
 	Type        string `json:"type"`
 	ReferenceID int    `json:"reference_id"`
@@ -71,15 +87,24 @@ type CommandeEntree struct {
 	Montant   float64 `json:"montant"`
 }
 
+// colonnesCommande est la liste des colonnes lues par [scannerCommande], dans le même ordre.
 const colonnesCommande = `id, utilisateur_id, type, reference_id, libelle, montant, statut, fournisseur,
 	date_creation, date_expiration, date_paiement`
 
+// scannerCommande lit une ligne de colonnes [colonnesCommande] dans c.
 func scannerCommande(ligne interface{ Scan(...any) error }, c *Commande) error {
 	return ligne.Scan(&c.ID, &c.UtilisateurID, &c.Type, &c.ReferenceID, &c.Libelle, &c.Montant, &c.Statut,
 		&c.Fournisseur, &c.DateCreation, &c.DateExpiration, &c.DatePaiement)
 }
 
-// Crée une session Stripe Checkout pour une commande.
+// urlPaiement crée une session Stripe Checkout pour la commande et renvoie l'adresse de la
+// page de paiement Stripe et l'identifiant de la session.
+//
+// Le montant est envoyé en centimes. L'identifiant de la commande est placé dans
+// ClientReferenceID et dans les métadonnées, pour que le webhook retrouve la commande.
+// Après le paiement (ou l'abandon), Stripe renvoie le navigateur vers
+// FRONTEND_URL/espace/paiement (http://localhost:8082 par défaut). Elle renvoie une
+// erreur si STRIPE_SECRET_KEY n'est pas configurée.
 func urlPaiement(c Commande) (string, string, error) {
 	stripe.Key = os.Getenv("STRIPE_SECRET_KEY")
 
@@ -154,7 +179,12 @@ func urlPaiement(c Commande) (string, string, error) {
 	return sessionStripe.URL, sessionStripe.ID, nil
 }
 
-// Libère les réservations dont le délai de paiement est dépassé (appelé avant de lister ou de commander).
+// libererCommandesExpirees traite les commandes en attente dont le délai de paiement est
+// dépassé : l'objet en vente est remis en ligne, la campagne publicitaire en attente est
+// annulée et la commande passe à « expiree ».
+//
+// Il n'y a pas de tâche planifiée : cette fonction est appelée avant chaque lecture ou
+// création qui dépend de ces réservations (liste des annonces, campagnes, commandes).
 func libererCommandesExpirees(ex executeur) error {
 	if _, err := ex.Exec(`
 		UPDATE annonces a SET statut = 'en_ligne'
@@ -174,6 +204,13 @@ func libererCommandesExpirees(ex executeur) error {
 	return err
 }
 
+// gererCreationCommande traite POST /api/commandes (corps [CommandeEntree]). Les droits
+// dépendent du type : formation pour les particuliers, vente pour les particuliers et les
+// professionnels, abonnement et publicite pour les professionnels (403 sinon).
+//
+// Elle vérifie l'achat, réserve ce qui doit l'être et crée la commande en attente (201),
+// ou réutilise une commande identique encore en attente (200). La réponse contient la
+// commande et url_paiement, l'adresse de la page Stripe vers laquelle le front redirige.
 func (s *Serveur) gererCreationCommande(w http.ResponseWriter, r *http.Request) {
 	utilisateurID, role := s.roleConnecte(r)
 	if utilisateurID == 0 {
@@ -205,6 +242,8 @@ func (s *Serveur) gererCreationCommande(w http.ResponseWriter, r *http.Request) 
 	switch entree.Type {
 	case "abonnement":
 		// Un abonnement par professionnel : la référence est le professionnel lui-même.
+		// Pour une publicité, la campagne n'existe pas encore : elle est créée plus bas par
+		// verifierAchatPublicite, qui fournit la référence.
 		entree.ReferenceID = utilisateurID
 	case "publicite":
 		entree.ReferenceID = 0
@@ -222,7 +261,8 @@ func (s *Serveur) gererCreationCommande(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	// Réutilise une commande encore en attente pour éviter les doublons (double-clic / retour arrière).
+	// Réutilise une commande encore en attente pour éviter les doublons (double-clic, retour
+	// arrière). Une nouvelle session Stripe est tout de même créée par repondreCommande.
 	var c Commande
 	if entree.Type == "publicite" {
 		err = scannerCommande(tx.QueryRow(`SELECT `+prefixer(colonnesCommande, "c.")+`
@@ -301,6 +341,9 @@ func (s *Serveur) gererCreationCommande(w http.ResponseWriter, r *http.Request) 
 	s.repondreCommande(w, http.StatusCreated, c)
 }
 
+// repondreCommande crée la session Stripe de la commande, enregistre son identifiant dans
+// commandes.reference_externe et répond {"commande": …, "url_paiement": …} avec le code
+// donné. Elle répond 503 si Stripe n'est pas configuré ou refuse la session.
 func (s *Serveur) repondreCommande(
 	w http.ResponseWriter,
 	code int,
@@ -317,7 +360,8 @@ func (s *Serveur) repondreCommande(
 		return
 	}
 
-	// Enregistre l'identifiant de session Stripe.
+	// Enregistre l'identifiant de la session Stripe : seule la dernière session créée pourra
+	// confirmer la commande (voir confirmerCommande).
 	_, err = s.db.Exec(`
         UPDATE commandes
         SET reference_externe = $1
@@ -340,7 +384,13 @@ func (s *Serveur) repondreCommande(
 	})
 }
 
-// Vérifie qu'une formation payante peut être achetée ; renvoie un code HTTP d'erreur sinon.
+// verifierAchatFormation vérifie qu'une formation payante peut être achetée : publiée, pas
+// encore commencée, payante, utilisateur pas encore inscrit et places disponibles. Elle
+// renvoie le libellé et le prix, ou un code HTTP et un message d'erreur.
+//
+// Les commandes en attente comptent comme des places occupées, pour ne pas vendre plus de
+// places qu'il n'y en a pendant les paiements en cours. FOR UPDATE verrouille la formation
+// pour que deux achats simultanés ne prennent pas la dernière place.
 func verifierAchatFormation(tx *sql.Tx, utilisateurID, formationID int) (string, float64, int, string) {
 	var titre, statut string
 	var tarif sql.NullFloat64
@@ -379,7 +429,10 @@ func verifierAchatFormation(tx *sql.Tx, utilisateurID, formationID int) (string,
 	return titre, tarif.Float64, 0, ""
 }
 
-// Vérifie qu'un objet peut être acheté et le réserve pendant le paiement.
+// verifierAchatObjet vérifie qu'une annonce de vente en ligne peut être achetée (pas par
+// son propre vendeur) et la passe en « reservee » pendant le paiement, sans acheteur_id :
+// c'est ce qui la distingue d'un don réservé. Elle renvoie le titre et le prix, ou un code
+// HTTP et un message d'erreur.
 func verifierAchatObjet(tx *sql.Tx, utilisateurID, annonceID int) (string, float64, int, string) {
 	var vendeurID int
 	var titre, typeAnnonce, statut string
@@ -404,7 +457,10 @@ func verifierAchatObjet(tx *sql.Tx, utilisateurID, annonceID int) (string, float
 	return titre, prix.Float64, 0, ""
 }
 
-// Lit une commande en vérifiant qu'elle appartient à la personne connectée (ou que c'est un admin).
+// commandeDeLaRequete lit la commande {id} de la route, avec sa facture éventuelle, en
+// vérifiant qu'elle appartient à la personne connectée. En cas d'échec, elle répond
+// elle-même (401, 400 ou 404) et renvoie false. Les commandes expirées sont libérées avant
+// la lecture, pour que le statut renvoyé soit à jour.
 func (s *Serveur) commandeDeLaRequete(w http.ResponseWriter, r *http.Request) (Commande, bool) {
 	var c Commande
 	utilisateurID, _ := s.roleConnecte(r)
@@ -448,12 +504,67 @@ func (s *Serveur) commandeDeLaRequete(w http.ResponseWriter, r *http.Request) (C
 	return c, true
 }
 
+// gererDetailCommande traite GET /api/commandes/{id}, réservée à l'acheteur : elle renvoie
+// la commande et sa facture éventuelle. Le front l'appelle au retour de Stripe pour savoir
+// si le webhook a confirmé le paiement.
 func (s *Serveur) gererDetailCommande(w http.ResponseWriter, r *http.Request) {
 	if c, ok := s.commandeDeLaRequete(w, r); ok {
 		envoyerJSON(w, http.StatusOK, c)
 	}
 }
 
+// gererReprisePaiement traite POST /api/commandes/{id}/payer, réservé à l'acheteur : il relance
+// le paiement d'une commande encore en attente (retour sur la page de paiement sans avoir payé)
+// et répond {"commande": …, "url_paiement": …} comme la création d'une commande.
+//
+// L'ancienne session Stripe est d'abord fermée, pour qu'une seule session reste payable. Si elle
+// a déjà été payée, la réponse est 409 : la confirmation arrive par le webhook.
+func (s *Serveur) gererReprisePaiement(w http.ResponseWriter, r *http.Request) {
+	c, ok := s.commandeDeLaRequete(w, r)
+	if !ok {
+		return
+	}
+	if c.Statut != "en_attente" {
+		envoyerErreur(w, http.StatusConflict, "cette commande n'est plus en attente")
+		return
+	}
+
+	stripe.Key = os.Getenv("STRIPE_SECRET_KEY")
+	if stripe.Key == "" {
+		envoyerErreur(w, http.StatusServiceUnavailable, "configuration Stripe manquante")
+		return
+	}
+
+	var ancienneSession sql.NullString
+	if err := s.db.QueryRow("SELECT reference_externe FROM commandes WHERE id = $1", c.ID).Scan(&ancienneSession); err != nil {
+		envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
+		return
+	}
+	if ancienneSession.String != "" {
+		sessionStripe, err := session.Get(ancienneSession.String, nil)
+		if err != nil {
+			envoyerErreur(w, http.StatusServiceUnavailable, "session Stripe introuvable, réessayez plus tard")
+			return
+		}
+		switch sessionStripe.Status {
+		case stripe.CheckoutSessionStatusComplete:
+			envoyerErreur(w, http.StatusConflict, "ce paiement a déjà été effectué, sa confirmation est en cours")
+			return
+		case stripe.CheckoutSessionStatusOpen:
+			if _, err := session.Expire(ancienneSession.String, nil); err != nil {
+				envoyerErreur(w, http.StatusConflict, "impossible de fermer l'ancienne session Stripe, vérifiez le paiement")
+				return
+			}
+		}
+	}
+
+	s.repondreCommande(w, http.StatusOK, c)
+}
+
+// gererAnnulationCommande traite POST /api/commandes/{id}/annuler, réservée à l'acheteur :
+// elle annule une commande encore en attente et libère ce qui était réservé, puis renvoie
+// la commande. Elle répond 409 si la commande n'est plus en attente ou si la session Stripe
+// ne peut pas être fermée (par exemple parce qu'elle vient d'être payée).
 func (s *Serveur) gererAnnulationCommande(
 	w http.ResponseWriter,
 	r *http.Request,
@@ -484,7 +595,8 @@ func (s *Serveur) gererAnnulationCommande(
 		return
 	}
 
-	// Expire d'abord la session Checkout côté Stripe.
+	// La session Checkout est d'abord expirée côté Stripe : si elle restait ouverte, la
+	// personne pourrait encore payer une commande annulée.
 	stripe.Key = os.Getenv("STRIPE_SECRET_KEY")
 
 	if stripe.Key == "" {
@@ -555,7 +667,25 @@ func (s *Serveur) gererAnnulationCommande(
 	s.gererDetailCommande(w, r)
 }
 
-func (s *Serveur) confirmerCommande(id int, referenceExterne string) (Commande, error) {
+// confirmerCommande valide une commande payée ; elle est appelée uniquement par le webhook
+// Stripe, avec l'identifiant de la session Checkout payée (cs_…) et celui du paiement
+// Stripe (PaymentIntent, pi_…). La session doit être la dernière créée pour la commande
+// (commandes.reference_externe) : une ancienne session ne confirme rien. Le paiement est
+// enregistré avec l'identifiant pi_… (paiements.stripe_id). Dans une seule transaction, elle
+// crée ce que la commande achète :
+//
+//   - formation : l'inscription payée et les points de score ;
+//   - abonnement : l'abonnement actif et le passage du compte en Premium ;
+//   - publicite : l'activation de la campagne ;
+//   - vente : l'annonce cédée à l'acheteur et les points du vendeur.
+//
+// Elle enregistre ensuite le paiement (enregistrerPaiement) et marque la commande payée.
+// Une commande déjà payée est renvoyée telle quelle, ce qui rend le webhook rejouable sans
+// double effet ; une commande expirée est annulée ([errCommandeExpiree]).
+//
+// Les documents (attestation, facture, contrat) et les notifications sont produits après la
+// validation de la transaction : leur échec ne peut pas annuler un achat payé.
+func (s *Serveur) confirmerCommande(id int, sessionID, paiementStripe string) (Commande, error) {
 	var c Commande
 	tx, err := s.db.Begin()
 	if err != nil {
@@ -581,7 +711,7 @@ func (s *Serveur) confirmerCommande(id int, referenceExterne string) (Commande, 
 	).Scan(&sessionEnregistree); err != nil {
 		return c, err
 	}
-	if !sessionEnregistree.Valid || sessionEnregistree.String == "" || sessionEnregistree.String != referenceExterne {
+	if !sessionEnregistree.Valid || sessionEnregistree.String == "" || sessionEnregistree.String != sessionID {
 		return c, errCommandeTerminee
 	}
 
@@ -618,8 +748,8 @@ func (s *Serveur) confirmerCommande(id int, referenceExterne string) (Commande, 
 	} else if c.Type == "abonnement" {
 		var abonnementID int
 		err = tx.QueryRow(`
-			INSERT INTO abonnements (utilisateur_id, montant_mensuel, statut, stripe_abonnement_id)
-			VALUES ($1, $2, 'actif', $3) RETURNING id`, c.UtilisateurID, c.Montant, referenceExterne).Scan(&abonnementID)
+			INSERT INTO abonnements (utilisateur_id, montant_mensuel, statut, stripe_abonnement_id, date_fin)
+			VALUES ($1, $2, 'actif', $3, (CURRENT_DATE + interval '1 month')::date) RETURNING id`, c.UtilisateurID, c.Montant, paiementStripe).Scan(&abonnementID)
 		if err == nil {
 			_, err = tx.Exec("UPDATE utilisateurs SET abonnement = 'premium' WHERE id = $1", c.UtilisateurID)
 		}
@@ -627,7 +757,8 @@ func (s *Serveur) confirmerCommande(id int, referenceExterne string) (Commande, 
 		referencePaiement = abonnementID
 	} else if c.Type == "publicite" {
 		var resultat sql.Result
-		resultat, err = tx.Exec(`UPDATE campagnes_publicitaires SET statut = 'active', date_debut = CURRENT_DATE
+		resultat, err = tx.Exec(`UPDATE campagnes_publicitaires SET statut = 'active', date_debut = CURRENT_DATE,
+			date_fin = (CURRENT_DATE + interval '1 month')::date
 			WHERE id = $1 AND statut = 'en_attente'`, c.ReferenceID)
 		if err == nil {
 			if n, _ := resultat.RowsAffected(); n == 0 {
@@ -653,14 +784,14 @@ func (s *Serveur) confirmerCommande(id int, referenceExterne string) (Commande, 
 		return c, err
 	}
 
-	paiementID, err := enregistrerPaiement(tx, c.UtilisateurID, c.Type, &referencePaiement, c.Montant, referenceExterne)
+	paiementID, err := enregistrerPaiement(tx, c.UtilisateurID, c.Type, &referencePaiement, c.Montant, paiementStripe)
 	if err != nil {
 		return c, err
 	}
 	err = scannerCommande(tx.QueryRow(`
 		UPDATE commandes SET statut = 'payee', paiement_id = $1, reference_externe = $2, date_paiement = now()
 		WHERE id = $3
-		RETURNING `+colonnesCommande, paiementID, referenceExterne, c.ID), &c)
+		RETURNING `+colonnesCommande, paiementID, sessionID, c.ID), &c)
 	if err == nil {
 		err = tx.Commit()
 	}
@@ -694,7 +825,11 @@ func (s *Serveur) confirmerCommande(id int, referenceExterne string) (Commande, 
 	return c, nil
 }
 
-// Annule (ou fait expirer) une commande en attente et remet l'objet en vente.
+// annulerCommande fait passer une commande en attente au statut statutFinal (annulee ou
+// expiree), remet en ligne l'objet réservé et annule la campagne publicitaire en attente.
+//
+// Si la commande a déjà ce statut, elle ne fait rien (le webhook peut être reçu plusieurs
+// fois) ; si elle a un autre statut, elle renvoie [errCommandeTerminee].
 func (s *Serveur) annulerCommande(id int, statutFinal string) error {
 	tx, err := s.db.Begin()
 	if err != nil {
@@ -734,7 +869,10 @@ func (s *Serveur) annulerCommande(id int, statutFinal string) error {
 	return tx.Commit()
 }
 
-// Facture PDF de la commande, archivée au nom de l'acheteur (une seule par commande).
+// genererFacture crée la facture PDF d'une commande payée, l'archive dans documents au nom
+// de l'acheteur et renvoie son identifiant. Il n'y a qu'une facture par commande : si elle
+// existe déjà, son identifiant est renvoyé. La commission UpcycleConnect apparaît pour une
+// vente quand elle a été enregistrée avec le paiement.
 func (s *Serveur) genererFacture(commandeID int) (int, error) {
 	var existant int
 	err := s.db.QueryRow("SELECT id FROM documents WHERE type_document = 'facture' AND commande_id = $1 LIMIT 1", commandeID).

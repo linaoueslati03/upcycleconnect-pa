@@ -1,4 +1,15 @@
 <?php
+/**
+ * Back-office : modération des annonces.
+ *
+ * Liste les annonces par statut (à valider, en ligne, refusées, toutes) avec leurs photos et leurs
+ * projets potentiels, et permet de valider ou de refuser une annonce en attente.
+ * Accès : administrateur uniquement (admin/inclus/espace.php) ; l'API refuse aussi ces routes aux autres rôles.
+ * Données : GET /api/admin/annonces, POST /api/annonces/{id}/valider|refuser,
+ * photos via GET /api/annonces/photos/{id}.
+ *
+ * @see js/annonces.js
+ */
 require "inclus/espace.php";
 $titrePage = "admin.annonces.titre";
 ?>
@@ -19,6 +30,7 @@ $titrePage = "admin.annonces.titre";
                 <h1>{{ $t('admin.annonces.titre') }}</h1>
             </div>
 
+            <!-- Filtre par statut -->
             <div class="filtres">
                 <button v-for="filtre in filtres" :key="filtre.valeur"
                     class="pill" :class="{ active: statutSelectionne === filtre.valeur }"
@@ -30,6 +42,7 @@ $titrePage = "admin.annonces.titre";
             <p v-if="erreur" class="erreur">{{ erreur }}</p>
             <p v-if="!erreur && annonces.length === 0">{{ $t('admin.annonces.aucune') }}</p>
 
+            <!-- Liste des annonces et décisions de modération -->
             <section v-if="annonces.length > 0" class="carte">
                 <table class="tableau">
                     <thead>

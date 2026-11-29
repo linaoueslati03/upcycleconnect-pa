@@ -1,5 +1,8 @@
-/* Pages d'erreur (403, 404, 500…) : même fond et même carte que la page de connexion (connexion.css),
-   le panneau de droite affiche le code, le titre, l'explication et les boutons de retour. */
+/* Pages d'erreur (403, 404, 500…) affichées par erreur.php, chargée après style.css et connexion.css :
+   même fond et même carte que la page de connexion, le panneau de droite affiche le code, le titre,
+   l'explication et les boutons de retour. */
+
+/* === Carte et textes du panneau === */
 
 .carte-erreur {
     min-height: 460px;
@@ -33,6 +36,8 @@
     font-size: 16px;
     line-height: 1.6;
 }
+
+/* === Boutons de retour === */
 
 .actions-erreur {
     display: flex;
@@ -81,11 +86,15 @@
     outline-offset: 2px;
 }
 
+/* === Code de l'erreur, en petit sous les boutons === */
+
 .detail-erreur {
     margin: 28px 0 0;
     color: #b0aba2;
     font-size: 13px;
 }
+
+/* === Mobile === */
 
 @media (max-width: 650px) {
     .panneau-erreur {

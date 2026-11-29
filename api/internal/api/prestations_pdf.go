@@ -10,8 +10,17 @@ import (
 	"github.com/go-pdf/fpdf"
 )
 
+// libellesStatut traduit le statut d'une prestation en libellé affiché dans le
+// PDF.
 var libellesStatut = map[string]string{"brouillon": "Brouillon", "publie": "Publiée"}
 
+// gererPDFPrestation traite GET /api/prestations/{id}/pdf : elle génère avec la
+// bibliothèque fpdf un récapitulatif A4 de la prestation (titre, catégorie,
+// tarif, statut) et le renvoie en pièce jointe prestation_{id}.pdf.
+//
+// Une prestation publiée est accessible à tous ; une prestation en brouillon
+// n'est visible que par un administrateur, les autres reçoivent 404 comme si
+// elle n'existait pas.
 func (s *Serveur) gererPDFPrestation(w http.ResponseWriter, r *http.Request) {
 	id, err := idDepuisChemin(r)
 	if err != nil {
@@ -41,6 +50,8 @@ func (s *Serveur) gererPDFPrestation(w http.ResponseWriter, r *http.Request) {
 
 	pdf := fpdf.New("P", "mm", "A4", "")
 
+	// Les polices standard de fpdf ne gèrent pas l'UTF-8 : texte convertit les
+	// accents et le symbole euro dans l'encodage attendu par la police.
 	texte := pdf.UnicodeTranslatorFromDescriptor("")
 
 	pdf.SetTitle("Récapitulatif de la prestation", true)
@@ -70,6 +81,8 @@ func (s *Serveur) gererPDFPrestation(w http.ResponseWriter, r *http.Request) {
 	w.Write(contenu.Bytes())
 }
 
+// ajouterLigne écrit une ligne de tableau dans le PDF : le libellé en gras dans
+// une cellule de 50 mm, puis la valeur dans une cellule de 130 mm.
 func ajouterLigne(pdf *fpdf.Fpdf, libelle, valeur string) {
 	pdf.SetFont("Arial", "B", 12)
 	pdf.CellFormat(50, 10, libelle, "1", 0, "L", false, 0, "")

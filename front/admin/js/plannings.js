@@ -1,4 +1,16 @@
+/**
+ * @file Vue d'ensemble des plannings de la page admin/plannings.php (réservée aux administrateurs) :
+ * séances animées ou suivies par chaque personne, avec filtres par type de participation,
+ * par date (à venir seulement) et recherche par nom.
+ *
+ * Route API appelée : GET /api/admin/plannings.
+ */
 demarrerApp({
+    /**
+     * État de la page : entrées du planning, filtres (participation, à venir, recherche) et erreur.
+     *
+     * @returns {Object} État réactif initial.
+     */
     data() {
         return {
             entrees: [],
@@ -15,6 +27,12 @@ demarrerApp({
     },
 
     computed: {
+        /**
+         * Entrées correspondant aux filtres : type de participation (animé ou inscrit),
+         * date de début future si « à venir » est coché, nom contenant le mot cherché (sans casse).
+         *
+         * @returns {Array<Object>}
+         */
         entreesFiltrees() {
             const maintenant = new Date();
             const motCle = this.recherche.toLowerCase();
@@ -26,6 +44,12 @@ demarrerApp({
         },
     },
 
+    /**
+     * Charge les plannings à l'affichage de la page.
+     *
+     * @async
+     * @returns {Promise<void>}
+     */
     async mounted() {
         const reponse = await appelerApi("/admin/plannings");
         if (!reponse.ok) {
@@ -36,6 +60,12 @@ demarrerApp({
     },
 
     methods: {
+        /**
+         * Met en forme une date et une heure selon la langue de l'interface.
+         *
+         * @param {string} date - Date au format ISO renvoyée par l'API.
+         * @returns {string} Date lisible.
+         */
         formaterDateHeure(date) {
             return new Date(date).toLocaleString(langueCourante(), {
                 day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit",

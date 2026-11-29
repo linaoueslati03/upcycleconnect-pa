@@ -1,16 +1,52 @@
-// Mes projets d'upcycling : liste, projet ouvert avec la frise de ses étapes, ajout d'une étape avec photos.
-// Les photos sont réduites dans le navigateur (1 600 px au plus, en JPEG) avant l'envoi : l'envoi est rapide
-// et les informations cachées de la photo (position GPS, appareil) ne sont pas transmises.
-// Un projet privé ne peut pas afficher ses photos avec une simple adresse (<img> n'envoie pas le jeton) :
-// elles sont téléchargées avec le jeton, puis affichées depuis la mémoire du navigateur.
+/**
+ * @file Application Vue de la page « Mes projets » (espace/projets.php), pour les particuliers et les
+ * professionnels : liste de ses projets d'upcycling, projet ouvert avec la frise de ses étapes,
+ * ajout d'une étape avec photos, partage public du projet.
+ * Les photos sont réduites dans le navigateur (1 600 px au plus, en JPEG) avant l'envoi : l'envoi est rapide
+ * et les informations cachées de la photo (position GPS, appareil) ne sont pas transmises.
+ * Un projet privé ne peut pas afficher ses photos avec une simple adresse (`<img>` n'envoie pas le jeton) :
+ * elles sont téléchargées avec le jeton, puis affichées depuis la mémoire du navigateur.
+ * L'adresse /espace/projets?projet=12 ouvre directement un projet.
+ * Routes API appelées : GET /api/moi/projets, GET /api/projets/{id}, POST /api/projets,
+ * PUT et DELETE /api/projets/{id}, POST /api/projets/{id}/etapes,
+ * DELETE /api/projets/{id}/etapes/{etape}, GET /api/projets/photos/{id}.
+ */
 
+/**
+ * Matériaux qu'on peut associer à un projet.
+ * @type {Array<string>}
+ */
 const MATERIAUX_PROJETS = ["bois", "metal", "textile", "verre", "plastique"];
+
+/**
+ * Moments possibles d'une étape dans la frise (avant, pendant ou après la transformation).
+ * @type {Array<string>}
+ */
 const MOMENTS_ETAPE = ["avant", "pendant", "apres"];
+
+/**
+ * Nombre maximal de photos par étape.
+ * @type {number}
+ */
 const PHOTOS_PAR_ETAPE = 3;
 
+/**
+ * Crée un formulaire d'étape vide (moment « pendant » par défaut), avec un tableau de photos neuf.
+ * @returns {Object}
+ */
 const etapeVide = () => ({ moment: "pendant", titre: "", description: "", photos: [] });
 
+/**
+ * Application Vue de la page, créée et montée sur #app par demarrerApp (api.js)
+ * une fois le menu filtré selon le rôle et les traductions chargées.
+ */
 demarrerApp({
+    /**
+     * État de la page : liste des projets, projet ouvert (`projet`, null si aucun), formulaires
+     * du projet et de la nouvelle étape, `urlsPhotos` (identifiant de photo → adresse « blob: »).
+     * `estPro` sert à proposer la mise en avant payante d'un projet public aux professionnels.
+     * @returns {Object}
+     */
     data() {
         return {
             projets: [],
@@ -35,6 +71,11 @@ demarrerApp({
         };
     },
 
+    /**
+     * Charge les projets puis ouvre celui demandé dans l'adresse (?projet=), sinon le premier.
+     * @async
+     * @returns {Promise<void>}
+     */
     async mounted() {
         await this.chargerProjets();
         this.chargement = false;
@@ -45,9 +86,17 @@ demarrerApp({
         }
     },
 
+    /**
+     * Méthodes de la page ; formaterDate vient de outils.js.
+     */
     methods: {
         formaterDate,
 
+        /**
+         * Charge les projets de l'utilisateur et la photo « après » de chacun (vignette).
+         * @async
+         * @returns {Promise<void>}
+         */
         async chargerProjets() {
             const reponse = await appelerApi("/moi/projets");
             if (!reponse.ok) {
@@ -58,24 +107,22 @@ demarrerApp({
             this.chargerPhotos(this.projets.map((p) => p.photo_apres));
         },
 
-        // Télécharge les photos (avec le jeton) qui ne sont pas encore en mémoire
+        /**
+         * Télécharge avec le jeton les photos de projet qui ne sont pas encore en mémoire et range leur
+         * adresse « blob: » dans urlsPhotos (chargerPhotosPrivees, outils.js).
+         * @param {Array<?number>} ids - Identifiants des photos (les valeurs vides sont ignorées).
+         * @returns {void}
+         */
         chargerPhotos(ids) {
-            for (const id of ids) {
-                if (!id || this.urlsPhotos[id]) {
-                    continue;
-                }
-                this.urlsPhotos[id] = "";
-                appelerApi(`/projets/photos/${id}`)
-                    .then((reponse) => (reponse.ok ? reponse.blob() : null))
-                    .then((blob) => {
-                        if (blob) {
-                            this.urlsPhotos[id] = URL.createObjectURL(blob);
-                        }
-                    })
-                    .catch(() => {});
-            }
+            chargerPhotosPrivees("/projets/photos", ids, this.urlsPhotos);
         },
 
+        /**
+         * Ouvre un projet avec ses étapes, charge leurs photos et écrit ?projet=id dans l'adresse.
+         * @async
+         * @param {number} id - Identifiant du projet.
+         * @returns {Promise<void>}
+         */
         async ouvrirProjet(id) {
             this.erreur = "";
             this.message = "";
@@ -89,6 +136,11 @@ demarrerApp({
             history.replaceState(null, "", `?projet=${id}`);
         },
 
+        /**
+         * Ouvre le formulaire du projet : prérempli pour une modification, vide (et privé) pour une création.
+         * @param {?Object} projet - Projet à modifier, ou rien pour un nouveau projet.
+         * @returns {void}
+         */
         ouvrirFormulaireProjet(projet) {
             this.formulaire = projet
                 ? { id: projet.id, titre: projet.titre, description: projet.description, materiau: projet.materiau || "", partage_public: projet.partage_public }
@@ -97,6 +149,13 @@ demarrerApp({
             this.formulaireOuvert = true;
         },
 
+        /**
+         * Crée (POST) ou modifie (PUT) un projet.
+         * @async
+         * @param {?number} id - Identifiant du projet, null pour une création.
+         * @param {Object} donnees - Titre, description, matériau et partage public.
+         * @returns {Promise<?Object>} Le projet renvoyé par l'API, ou null en cas d'erreur (message affiché).
+         */
         async envoyerProjet(id, donnees) {
             const reponse = await appelerApi(id ? `/projets/${id}` : "/projets", {
                 method: id ? "PUT" : "POST",
@@ -109,6 +168,11 @@ demarrerApp({
             return reponse.json();
         },
 
+        /**
+         * Enregistre le formulaire du projet, puis recharge la liste et ouvre le projet enregistré.
+         * @async
+         * @returns {Promise<void>}
+         */
         async enregistrerProjet() {
             this.erreur = "";
             this.envoi = true;
@@ -123,6 +187,12 @@ demarrerApp({
             this.ouvrirProjet(projet.id);
         },
 
+        /**
+         * Rend le projet ouvert public (visible dans la galerie) ou de nouveau privé ; l'API attendant
+         * le projet complet, ses autres champs sont renvoyés tels quels.
+         * @async
+         * @returns {Promise<void>}
+         */
         async basculerPartage() {
             this.erreur = "";
             const p = this.projet;
@@ -137,6 +207,11 @@ demarrerApp({
             this.message = projet.partage_public ? t("projets.message_partage") : t("projets.message_prive");
         },
 
+        /**
+         * Supprime le projet ouvert après confirmation, puis ouvre le premier projet restant.
+         * @async
+         * @returns {Promise<void>}
+         */
         async supprimerProjet() {
             if (!confirm(t("projets.confirmer_suppression"))) {
                 return;
@@ -156,28 +231,54 @@ demarrerApp({
 
         // ----- Étapes -----
 
+        /**
+         * Ouvre le formulaire d'ajout d'une étape.
+         * @returns {void}
+         */
         ouvrirEtape() {
             this.nouvelleEtape = etapeVide();
             this.erreur = "";
             this.etapeOuverte = true;
         },
 
+        /**
+         * Ferme le formulaire d'étape et libère les aperçus de ses photos.
+         * @returns {void}
+         */
         fermerEtape() {
             this.nouvelleEtape.photos.forEach((p) => URL.revokeObjectURL(p.url));
             this.nouvelleEtape = etapeVide();
             this.etapeOuverte = false;
         },
 
+        /**
+         * Ajoute les photos choisies avec le sélecteur de fichiers, puis vide le champ
+         * pour pouvoir choisir de nouveau le même fichier.
+         * @param {Event} evenement - Événement « change » du champ fichier.
+         * @returns {void}
+         */
         choisirPhotos(evenement) {
             this.ajouterPhotos([...evenement.target.files]);
             evenement.target.value = "";
         },
 
+        /**
+         * Ajoute les photos déposées par glisser-déposer.
+         * @param {DragEvent} evenement - Événement « drop » de la zone de dépôt.
+         * @returns {void}
+         */
         deposer(evenement) {
             this.survol = false;
             this.ajouterPhotos([...evenement.dataTransfer.files]);
         },
 
+        /**
+         * Ajoute des photos à la nouvelle étape : formats JPEG, PNG et WebP seulement, dans la limite
+         * de PHOTOS_PAR_ETAPE. Chaque photo est réduite dans le navigateur (reduirePhoto, outils.js).
+         * @async
+         * @param {Array<File>} fichiers - Fichiers choisis ou déposés.
+         * @returns {Promise<void>}
+         */
         async ajouterPhotos(fichiers) {
             this.erreur = "";
             const images = fichiers.filter((f) => ["image/jpeg", "image/png", "image/webp"].includes(f.type));
@@ -200,11 +301,21 @@ demarrerApp({
             this.preparation = false;
         },
 
+        /**
+         * Retire une photo de la nouvelle étape et libère son aperçu.
+         * @param {number} index - Position de la photo.
+         * @returns {void}
+         */
         retirerPhoto(index) {
             const [photo] = this.nouvelleEtape.photos.splice(index, 1);
             URL.revokeObjectURL(photo.url);
         },
 
+        /**
+         * Envoie la nouvelle étape et ses photos en un seul formulaire multipart, puis recharge le projet.
+         * @async
+         * @returns {Promise<void>}
+         */
         async ajouterEtape() {
             this.erreur = "";
             this.envoi = true;
@@ -234,6 +345,13 @@ demarrerApp({
             }
         },
 
+        /**
+         * Supprime une étape après confirmation, puis recharge le projet et la liste
+         * (la vignette du projet peut changer).
+         * @async
+         * @param {Object} etape - Étape de la frise.
+         * @returns {Promise<void>}
+         */
         async supprimerEtape(etape) {
             if (!confirm(t("projets.confirmer_suppression_etape"))) {
                 return;

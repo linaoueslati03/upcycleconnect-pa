@@ -26,6 +26,9 @@ import (
 //   | en attente            | 404               | 404             | lit          | lit             |
 //   | refusé                | 404               | 404             | 404          | lit             |
 
+// Réglages du forum : délai minimal entre deux publications d'une même personne,
+// taille des pages de la liste des sujets, longueurs maximales (en caractères)
+// d'un titre et d'un message, et les deux visibilités possibles d'un sujet.
 const (
 	delaiAntiSpamForum = 10 * time.Second
 	sujetsParPage      = 20
@@ -36,11 +39,19 @@ const (
 	visibiliteMembres = "membres"
 )
 
-// Nom affiché publiquement : prénom et initiale du nom (« Lina O. »)
+// nomAuteur est l'expression SQL du nom affiché publiquement : prénom et initiale
+// du nom (« Lina O. »). Elle suppose que la table utilisateurs a l'alias u.
 const nomAuteur = `u.prenom || ' ' || LEFT(u.nom, 1) || '.'`
 
+// errSujetIntrouvable est renvoyée par [Serveur.lireSujet] quand aucun sujet ne porte
+// l'identifiant demandé.
 var errSujetIntrouvable = errors.New("sujet introuvable")
 
+// SujetForum est une ligne du tableau des sujets : titre, auteur, statut de modération,
+// visibilité, catégorie, nombre de réponses et de vues, date et auteur du dernier message.
+//
+// Mien indique si la personne qui lit en est l'auteur. Le champ auteurID n'est pas
+// exporté, donc jamais envoyé dans le JSON : il sert seulement aux contrôles de droits.
 type SujetForum struct {
 	ID             int       `json:"id"`
 	Titre          string    `json:"titre"`
@@ -58,6 +69,7 @@ type SujetForum struct {
 	auteurID       int
 }
 
+// ListeSujetsForum est la réponse paginée de GET /api/forums/sujets.
 type ListeSujetsForum struct {
 	Sujets  []SujetForum `json:"sujets"`
 	Total   int          `json:"total"`
@@ -67,7 +79,8 @@ type ListeSujetsForum struct {
 	ReservesMembres int `json:"reserves_membres"`
 }
 
-// Un message et la carte de son auteur (comme sur un forum : rôle, date d'inscription, nombre de messages)
+// MessageForum est un message d'un sujet avec la carte de son auteur, comme sur un forum
+// classique : rôle, date d'inscription et nombre de messages visibles.
 type MessageForum struct {
 	ID           int       `json:"id"`
 	Auteur       string    `json:"auteur"`
@@ -79,7 +92,8 @@ type MessageForum struct {
 	NbMessages   int       `json:"nb_messages"`
 }
 
-// Une ligne de l'index du forum
+// CategorieForum est une ligne de l'index du forum : nombre de sujets et de messages de la
+// catégorie, et son dernier message (champs nuls si la catégorie est vide).
 type CategorieForum struct {
 	Code          string     `json:"code"`
 	NbSujets      int        `json:"nb_sujets"`
@@ -90,6 +104,8 @@ type CategorieForum struct {
 	DernierLe     *time.Time `json:"dernier_le"`
 }
 
+// IndexForum est la réponse de GET /api/forums/categories : les catégories et les
+// statistiques du bas de page (sujets, messages, membres, dernier inscrit).
 type IndexForum struct {
 	Categories      []CategorieForum `json:"categories"`
 	NbSujets        int              `json:"nb_sujets"`
@@ -99,12 +115,16 @@ type IndexForum struct {
 	ReservesMembres int              `json:"reserves_membres"`
 }
 
+// DetailSujetForum est la réponse de GET /api/forums/sujets/{id}. PeutRepondre vaut vrai
+// si la personne est connectée et que le sujet est validé.
 type DetailSujetForum struct {
 	Sujet        SujetForum     `json:"sujet"`
 	Messages     []MessageForum `json:"messages"`
 	PeutRepondre bool           `json:"peut_repondre"`
 }
 
+// SujetEntree est le corps JSON attendu pour créer un sujet. Le contenu devient le premier
+// message du sujet ; la visibilité vaut « public » si elle est absente.
 type SujetEntree struct {
 	Titre      string `json:"titre"`
 	Contenu    string `json:"contenu"`
@@ -112,35 +132,47 @@ type SujetEntree struct {
 	Categorie  string `json:"categorie"`
 }
 
+// MessageEntree est le corps JSON attendu pour répondre à un sujet.
 type MessageEntree struct {
 	Contenu string `json:"contenu"`
 }
 
+// SignalementEntree est le corps JSON attendu pour signaler un message (motif obligatoire).
 type SignalementEntree struct {
 	Motif string `json:"motif"`
 }
 
-// Personne qui lit le forum : visiteur (ID 0) ou inscrit connecté, avec son rôle.
+// lecteurForum représente la personne qui lit le forum : un visiteur (ID 0) ou un inscrit
+// connecté, avec le code de son rôle.
 type lecteurForum struct {
 	ID   int
 	Role string
 }
 
+// lecteurForum identifie la personne qui fait la requête à partir de son jeton de
+// connexion, s'il y en a un. Sans jeton valide, c'est un visiteur.
 func (s *Serveur) lecteurForum(r *http.Request) lecteurForum {
 	id, role := s.roleConnecte(r)
 	return lecteurForum{ID: id, Role: role}
 }
 
+// connecte indique si la personne est un inscrit connecté.
 func (l lecteurForum) connecte() bool {
 	return l.ID != 0
 }
 
+// moderateur indique si la personne peut modérer le forum (salarié ou administrateur) :
+// elle voit alors tous les sujets, quel que soit leur statut.
 func (l lecteurForum) moderateur() bool {
 	return l.Role == roleSalarie || l.Role == roleAdministrateur
 }
 
-// Droit de lire un sujet : 0 si autorisé, sinon le code HTTP à renvoyer
-// (401 : sujet réservé aux membres, il faut se connecter ; 404 : sujet invisible pour cette personne).
+// accesSujet applique le tableau des droits de lecture d'un sujet décrit en tête de fichier.
+// Elle renvoie 0 si la lecture est autorisée, sinon le code HTTP à renvoyer : 401 pour un
+// sujet réservé aux membres lu par un visiteur (il doit se connecter), 404 pour un sujet
+// que cette personne ne doit pas voir (en attente d'un autre auteur, ou refusé).
+//
+// Répondre 404 plutôt que 403 évite de révéler l'existence d'un sujet non publié.
 func accesSujet(l lecteurForum, statut, visibilite string, auteurID int) int {
 	if l.moderateur() {
 		return 0
@@ -159,8 +191,13 @@ func accesSujet(l lecteurForum, statut, visibilite string, auteurID int) int {
 	return http.StatusNotFound
 }
 
-// Condition SQL des sujets listés pour ce lecteur. « param » est le numéro du paramètre $n à utiliser
-// pour l'identifiant du lecteur ; renvoie aussi les valeurs à ajouter aux paramètres de la requête.
+// filtreSujetsVisibles renvoie la condition SQL des sujets listés pour ce lecteur, et les
+// valeurs à ajouter aux paramètres de la requête. param est le numéro du paramètre $n à
+// utiliser pour l'identifiant du lecteur.
+//
+// Un visiteur ne voit que les sujets validés et publics ; un inscrit voit tous les sujets
+// validés et ses propres sujets en attente. Les modérateurs suivent la même règle ici :
+// les sujets en attente des autres se consultent dans la liste de modération.
 func filtreSujetsVisibles(l lecteurForum, param int) (string, []any) {
 	if !l.connecte() {
 		return "f.statut = 'valide' AND f.visibilite = 'public'", nil
@@ -169,7 +206,8 @@ func filtreSujetsVisibles(l lecteurForum, param int) (string, []any) {
 		[]any{l.ID}
 }
 
-// Sujets comptés dans l'index (validés seulement ; publics seulement pour un visiteur)
+// filtreSujetsIndex renvoie la condition SQL des sujets comptés dans l'index : les sujets
+// validés seulement, et pour un visiteur uniquement les sujets publics.
 func filtreSujetsIndex(l lecteurForum) string {
 	if !l.connecte() {
 		return "f.statut = 'valide' AND f.visibilite = 'public'"
@@ -177,17 +215,23 @@ func filtreSujetsIndex(l lecteurForum) string {
 	return "f.statut = 'valide'"
 }
 
-// Un titre ou un message : obligatoire, et pas plus long que « maximum » caractères.
+// texteValide indique si un titre, un message ou un motif est renseigné (hors espaces) et
+// ne dépasse pas maximum caractères. Les caractères sont comptés en runes et non en
+// octets, pour que les lettres accentuées comptent pour un seul caractère.
 func texteValide(texte string, maximum int) bool {
 	texte = strings.TrimSpace(texte)
 	return texte != "" && utf8.RuneCountInString(texte) <= maximum
 }
 
-// Recherche dans les titres : les caractères spéciaux de LIKE sont pris au pied de la lettre.
+// echappementLike neutralise les caractères spéciaux de LIKE (%, _ et la barre oblique
+// inverse) dans la recherche par titre, pour qu'ils soient cherchés tels quels.
 var echappementLike = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 
-// Sujets avec leur auteur, leur catégorie, leur nombre de réponses (messages visibles après le premier),
-// leurs vues, et la date et l'auteur du dernier message.
+// requeteSujets est la requête de base des sujets, à compléter par une clause WHERE.
+// Elle renvoie chaque sujet avec son auteur, sa catégorie, son nombre de réponses
+// (messages visibles après le premier), ses vues, la date et l'auteur de son dernier
+// message, et en dernière colonne le nombre total de lignes (COUNT(*) OVER ()), qui
+// évite une seconde requête pour la pagination.
 const requeteSujets = `
 	SELECT f.id, f.titre, ` + nomAuteur + `, f.auteur_utilisateur_id, f.statut, f.visibilite, c.code, f.epingle,
 	       f.created_at, GREATEST(COALESCE(st.nb, 0) - 1, 0), f.nb_vues, COALESCE(st.dernier, f.created_at),
@@ -206,6 +250,8 @@ const requeteSujets = `
 		ORDER BY m.created_at DESC, m.id DESC LIMIT 1
 	) dm ON true`
 
+// scannerSujet lit une ligne produite par [requeteSujets] (venant de QueryRow ou de Query)
+// et renvoie le sujet et le nombre total de lignes de la requête.
 func scannerSujet(ligne interface{ Scan(...any) error }, lecteurID int) (SujetForum, int, error) {
 	var sujet SujetForum
 	var total int
@@ -216,6 +262,8 @@ func scannerSujet(ligne interface{ Scan(...any) error }, lecteurID int) (SujetFo
 	return sujet, total, err
 }
 
+// lireSujet lit un sujet par son identifiant, sans contrôle de droits. Elle renvoie
+// [errSujetIntrouvable] si le sujet n'existe pas.
 func (s *Serveur) lireSujet(sujetID, lecteurID int) (SujetForum, error) {
 	sujet, _, err := scannerSujet(s.db.QueryRow(requeteSujets+" WHERE f.id = $1", sujetID), lecteurID)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -224,7 +272,9 @@ func (s *Serveur) lireSujet(sujetID, lecteurID int) (SujetForum, error) {
 	return sujet, err
 }
 
-// Lit un sujet et vérifie que la personne a le droit de le voir ; répond l'erreur sinon.
+// sujetAccessible lit un sujet et vérifie avec [accesSujet] que la personne a le droit de
+// le voir. Sinon elle écrit elle-même la réponse d'erreur (401, 404 ou 500) et renvoie
+// false : l'appelant n'a plus qu'à s'arrêter.
 func (s *Serveur) sujetAccessible(w http.ResponseWriter, lecteur lecteurForum, sujetID int) (SujetForum, bool) {
 	sujet, err := s.lireSujet(sujetID, lecteur.ID)
 	if errors.Is(err, errSujetIntrouvable) {
@@ -246,6 +296,9 @@ func (s *Serveur) sujetAccessible(w http.ResponseWriter, lecteur lecteurForum, s
 	return sujet, true
 }
 
+// verifierAntiSpam indique si la personne peut publier : son dernier message du forum doit
+// dater d'au moins [delaiAntiSpamForum]. Sans message précédent, la publication est permise
+// (toute erreur de lecture est d'ailleurs traitée de la même façon).
 func (s *Serveur) verifierAntiSpam(utilisateurID int) bool {
 	var dernierMessage time.Time
 	err := s.db.QueryRow(
@@ -258,8 +311,12 @@ func (s *Serveur) verifierAntiSpam(utilisateurID int) bool {
 	return time.Since(dernierMessage) >= delaiAntiSpamForum
 }
 
-// GET /api/forums/sujets?categorie=&q=&tri=recents|actifs&page= : ouverte à tous, la liste dépend de qui la demande.
-// Les sujets épinglés passent en premier.
+// gererListeSujetsForum traite GET /api/forums/sujets?categorie=&q=&tri=recents|actifs&page=.
+//
+// Route ouverte à tous ; la liste dépend de qui la demande (voir [filtreSujetsVisibles]).
+// Les sujets épinglés passent en premier, puis les plus récents (ou, avec tri=actifs, ceux
+// qui ont le plus de messages). Pour un visiteur, la réponse indique aussi combien de sujets
+// réservés aux membres existent, sans en donner le titre.
 func (s *Serveur) gererListeSujetsForum(w http.ResponseWriter, r *http.Request) {
 	lecteur := s.lecteurForum(r)
 
@@ -326,8 +383,11 @@ func (s *Serveur) gererListeSujetsForum(w http.ResponseWriter, r *http.Request) 
 	envoyerJSON(w, http.StatusOK, liste)
 }
 
-// GET /api/forums/categories : l'index du forum (chaque catégorie avec ses sujets, ses messages et son
-// dernier message) et les statistiques en bas de page. Les chiffres ne comptent que ce que la personne peut lire.
+// gererIndexForum traite GET /api/forums/categories, ouverte à tous.
+//
+// Elle renvoie l'index du forum (chaque catégorie avec ses sujets, ses messages et son
+// dernier message) et les statistiques du bas de page. Les chiffres ne comptent que ce que
+// la personne peut lire (voir [filtreSujetsIndex]).
 func (s *Serveur) gererIndexForum(w http.ResponseWriter, r *http.Request) {
 	lecteur := s.lecteurForum(r)
 	filtre := filtreSujetsIndex(lecteur)
@@ -418,7 +478,11 @@ func (s *Serveur) gererIndexForum(w http.ResponseWriter, r *http.Request) {
 	envoyerJSON(w, http.StatusOK, index)
 }
 
-// GET /api/forums/sujets/{id} : le sujet et ses messages visibles.
+// gererDetailSujetForum traite GET /api/forums/sujets/{id} : le sujet et ses messages
+// visibles, du plus ancien au plus récent.
+//
+// Ouverte à tous dans la limite de [accesSujet] : 401 pour un sujet réservé aux membres lu
+// par un visiteur, 404 pour un sujet introuvable ou invisible. Chaque ouverture compte une vue.
 func (s *Serveur) gererDetailSujetForum(w http.ResponseWriter, r *http.Request) {
 	sujetID, err := idDepuisChemin(r)
 	if err != nil {
@@ -476,8 +540,13 @@ func (s *Serveur) gererDetailSujetForum(w http.ResponseWriter, r *http.Request) 
 	envoyerJSON(w, http.StatusOK, detail)
 }
 
-// POST /api/forums/sujets : inscrits connectés. Le sujet attend la validation d'un modérateur,
-// sauf s'il est écrit par un salarié ou un administrateur.
+// gererCreationSujetForum traite POST /api/forums/sujets, réservée aux inscrits connectés
+// (401 sinon).
+//
+// Le sujet et son premier message sont créés dans une même transaction. Le sujet attend la
+// validation d'un modérateur, sauf s'il est écrit par un salarié ou un administrateur.
+// Renvoie 201 et le sujet créé, 400 si le titre, le message, la visibilité ou la catégorie
+// est invalide, 429 si la personne a publié il y a moins de [delaiAntiSpamForum].
 func (s *Serveur) gererCreationSujetForum(w http.ResponseWriter, r *http.Request) {
 	lecteur := s.lecteurForum(r)
 	if !lecteur.connecte() {
@@ -558,7 +627,12 @@ func (s *Serveur) gererCreationSujetForum(w http.ResponseWriter, r *http.Request
 	envoyerJSON(w, http.StatusCreated, sujet)
 }
 
-// POST /api/forums/sujets/{id}/messages : inscrits connectés, sur un sujet validé qu'ils peuvent lire.
+// gererReponseSujet traite POST /api/forums/sujets/{id}/messages, réservée aux inscrits
+// connectés, sur un sujet validé qu'ils peuvent lire.
+//
+// Renvoie 201 et le message avec la carte de son auteur, 409 si le sujet attend encore la
+// validation, 429 en cas de publication trop rapprochée. L'auteur du sujet reçoit une
+// notification, sauf s'il se répond à lui-même.
 func (s *Serveur) gererReponseSujet(w http.ResponseWriter, r *http.Request) {
 	lecteur := s.lecteurForum(r)
 	if !lecteur.connecte() {
@@ -595,6 +669,8 @@ func (s *Serveur) gererReponseSujet(w http.ResponseWriter, r *http.Request) {
 
 	var m MessageForum
 	var auteurID int
+	// L'insertion et la lecture de la carte de l'auteur se font en une seule requête (CTE).
+	// Le message inséré n'est pas encore visible du sous-comptage, d'où le « + 1 ».
 	err = s.db.QueryRow(`
 		WITH nouveau AS (
 			INSERT INTO forum_messages (sujet_id, auteur_utilisateur_id, contenu) VALUES ($1, $2, $3)
@@ -619,8 +695,12 @@ func (s *Serveur) gererReponseSujet(w http.ResponseWriter, r *http.Request) {
 	envoyerJSON(w, http.StatusCreated, m)
 }
 
-// POST /api/forums/messages/{id}/signalement : inscrits connectés, sur un message qu'ils peuvent lire.
-// Signaler deux fois le même message ne crée pas de second signalement.
+// gererSignalementMessage traite POST /api/forums/messages/{id}/signalement, réservée aux
+// inscrits connectés, sur un message visible d'un sujet qu'ils peuvent lire.
+//
+// Le signalement part dans la file de modération (statut « a_traiter »). Signaler deux fois
+// le même message tant que le premier signalement n'est pas traité n'en crée pas un second,
+// mais la réponse reste 201.
 func (s *Serveur) gererSignalementMessage(w http.ResponseWriter, r *http.Request) {
 	lecteur := s.lecteurForum(r)
 	if !lecteur.connecte() {

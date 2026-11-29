@@ -1,4 +1,17 @@
 <?php
+/**
+ * Événements organisés par le salarié connecté.
+ *
+ * Même fonctionnement que la page des ateliers : liste filtrée par statut, création et modification (brouillon
+ * ou soumission à validation), suppression, et « Valider » réservé par l'API à un salarié responsable.
+ * L'adresse evenements?modifier=12 (lien du planning) ouvre directement le formulaire de modification.
+ *
+ * Rôles autorisés : salarié.
+ * Le contrôle du rôle dans le navigateur vient de espace/inclus/espace.php ; l'API vérifie aussi le rôle.
+ * Données : GET et POST /api/evenements, PUT et DELETE /api/evenements/{id}, POST /api/evenements/{id}/valider.
+ *
+ * @see js/evenements.js
+ */
 require "inclus/espace.php";
 $titrePage = "salaries.evenements.titre";
 ?>
@@ -20,6 +33,7 @@ $titrePage = "salaries.evenements.titre";
                 <button class="btn-primary" @click="ouvrirCreation">+ {{ $t('salaries.evenements.creer') }}</button>
             </div>
 
+            <!-- Filtre par statut -->
             <div class="filtres">
                 <button v-for="filtre in filtres" :key="filtre.valeur"
                     class="pill" :class="{ active: statutSelectionne === filtre.valeur }"
@@ -31,6 +45,7 @@ $titrePage = "salaries.evenements.titre";
             <p v-if="erreur" class="erreur">{{ erreur }}</p>
             <p v-if="confirmation" class="succes">{{ $t('salaries.evenements.enregistre') }}</p>
 
+            <!-- Liste des événements -->
             <div class="evenements">
                 <div v-for="evenement in evenementsFiltres" :key="evenement.id" class="evenement-row">
                     <span class="evenement-titre">{{ evenement.titre }}</span>
@@ -44,6 +59,7 @@ $titrePage = "salaries.evenements.titre";
                 </div>
             </div>
 
+            <!-- Fenêtre modale : créer ou modifier un événement -->
             <fenetre-modale :ouverte="formulaireOuvert" :titre="editionId ? $t('salaries.evenements.modifier') : $t('salaries.evenements.creer')" @fermer="formulaireOuvert = false">
                 <form @submit.prevent>
 

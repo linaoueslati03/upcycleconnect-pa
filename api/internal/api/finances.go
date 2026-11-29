@@ -13,6 +13,9 @@ import (
 	"time"
 )
 
+// Sources possibles d'un paiement (colonne paiements.source) : abonnement premium d'un
+// professionnel, vente d'un objet, campagne publicitaire, inscription à une formation, un
+// atelier ou un événement.
 const (
 	sourceAbonnement = "abonnement"
 	sourceVente      = "vente"
@@ -22,12 +25,19 @@ const (
 	sourceEvenement  = "evenement"
 )
 
+// sourcesPaiement liste les sources acceptées, dans l'ordre d'affichage du résumé financier.
 var sourcesPaiement = []string{sourceAbonnement, sourceVente, sourcePublicite, sourceFormation, sourceAtelier, sourceEvenement}
 
+// statutsPaiement liste les statuts d'un paiement acceptés comme filtre (mêmes valeurs que la
+// contrainte CHECK de la table paiements).
 var statutsPaiement = []string{"en_attente", "reussi", "echoue", "rembourse"}
 
+// categoriesCharge liste les catégories possibles d'une charge saisie par l'administrateur.
 var categoriesCharge = []string{"salaires", "loyers", "infrastructure", "marketing", "autre"}
 
+// Réglages des finances : format des dates échangées (AAAA-MM-JJ), taille des pages de la
+// liste des paiements, et bornes autorisées pour le taux de commission sur les ventes
+// (en %) et pour le prix mensuel de l'abonnement premium (en euros).
 const (
 	formatDate        = "2006-01-02"
 	paiementsParPage  = 20
@@ -37,14 +47,22 @@ const (
 	prixPremiumMax    = 30
 )
 
+// revenuPlateforme est l'expression SQL de ce que rapporte réellement un paiement à la
+// plateforme : sur une vente, seule la commission lui revient (le reste va au vendeur) ;
+// pour les autres sources, tout le montant.
 const revenuPlateforme = "CASE WHEN p.source = 'vente' THEN p.montant_commission ELSE p.montant END"
 
+// ParametresFinances contient les réglages modifiables par l'administrateur (ligne unique
+// d'identifiant 1 de la table parametres_finances). C'est aussi le corps JSON attendu par
+// PUT /api/admin/finances/parametres ; DateModification y est alors ignorée.
 type ParametresFinances struct {
 	TauxCommission     float64   `json:"taux_commission"`
 	PrixPremiumMensuel float64   `json:"prix_premium_mensuel"`
 	DateModification   time.Time `json:"date_modification"`
 }
 
+// RevenuSource résume les paiements réussis d'une source sur la période. Revenu est la part
+// de la plateforme (voir [revenuPlateforme]), MontantEncaisse le total payé par les clients.
 type RevenuSource struct {
 	Source          string  `json:"source"`
 	NbPaiements     int     `json:"nb_paiements"`
@@ -52,6 +70,7 @@ type RevenuSource struct {
 	MontantEncaisse float64 `json:"montant_encaisse"`
 }
 
+// BilanMois donne les revenus de la plateforme, les charges et le résultat d'un mois (AAAA-MM).
 type BilanMois struct {
 	Mois     string  `json:"mois"`
 	Revenus  float64 `json:"revenus"`
@@ -59,6 +78,12 @@ type BilanMois struct {
 	Resultat float64 `json:"resultat"`
 }
 
+// ResumeFinances est la réponse de GET /api/admin/finances/resume pour une période.
+//
+// VolumeVentes est le montant total des ventes (et non la commission). AbonnesActifs,
+// CampagnesActives et RevenuMensuelRecurrent décrivent la situation actuelle, quelle que
+// soit la période : ce dernier additionne les montants mensuels des abonnements et des
+// campagnes en cours.
 type ResumeFinances struct {
 	Debut                  string         `json:"debut"`
 	Fin                    string         `json:"fin"`
@@ -73,6 +98,9 @@ type ResumeFinances struct {
 	ParMois                []BilanMois    `json:"par_mois"`
 }
 
+// Paiement est une ligne de la table paiements, avec le nom du payeur. ReferenceID désigne
+// l'élément payé (abonnement, campagne, commande…) selon la source ; TauxCommission et
+// MontantCommission ne sont remplis que pour une vente.
 type Paiement struct {
 	ID                int       `json:"id"`
 	UtilisateurID     int       `json:"utilisateur_id"`
@@ -87,6 +115,7 @@ type Paiement struct {
 	DatePaiement      time.Time `json:"date_paiement"`
 }
 
+// PagePaiements est la réponse paginée de GET /api/admin/finances/paiements.
 type PagePaiements struct {
 	Paiements []Paiement `json:"paiements"`
 	Total     int        `json:"total"`
@@ -94,6 +123,8 @@ type PagePaiements struct {
 	ParPage   int        `json:"par_page"`
 }
 
+// AbonnementAdmin est un abonnement premium vu par l'administrateur, avec le total déjà payé
+// (paiements réussis rattachés à cet abonnement).
 type AbonnementAdmin struct {
 	ID             int        `json:"id"`
 	Utilisateur    string     `json:"utilisateur"`
@@ -105,6 +136,8 @@ type AbonnementAdmin struct {
 	TotalPaye      float64    `json:"total_paye"`
 }
 
+// CampagneAdmin est une campagne publicitaire vue par l'administrateur. CibleTitre est le
+// titre du projet ou de l'annonce mis en avant (nul si la cible a disparu).
 type CampagneAdmin struct {
 	ID             int        `json:"id"`
 	Annonceur      string     `json:"annonceur"`
@@ -118,6 +151,8 @@ type CampagneAdmin struct {
 	TotalPaye      float64    `json:"total_paye"`
 }
 
+// Charge est une dépense de la plateforme saisie par un administrateur. Auteur est le nom de
+// l'administrateur qui l'a saisie (nul si son compte a été supprimé).
 type Charge struct {
 	ID         int       `json:"id"`
 	Libelle    string    `json:"libelle"`
@@ -127,6 +162,7 @@ type Charge struct {
 	Auteur     *string   `json:"auteur"`
 }
 
+// ChargeEntree est le corps JSON attendu pour créer une charge (date au format AAAA-MM-JJ).
 type ChargeEntree struct {
 	Libelle    string  `json:"libelle"`
 	Categorie  string  `json:"categorie"`
@@ -134,10 +170,18 @@ type ChargeEntree struct {
 	DateCharge string  `json:"date_charge"`
 }
 
+// arrondirCentimes arrondit un montant au centime, pour effacer les écarts d'arrondi des
+// additions de nombres à virgule flottante.
 func arrondirCentimes(montant float64) float64 {
 	return math.Round(montant*100) / 100
 }
 
+// periodeDepuisRequete lit les paramètres debut et fin (AAAA-MM-JJ) de la requête. Par défaut,
+// la période couvre les douze derniers mois : du premier jour du mois d'il y a onze mois
+// jusqu'à aujourd'hui.
+//
+// Elle renvoie le début, la fin et un message d'erreur, vide si tout est correct. Les dates
+// sont comparées comme des chaînes, ce qui est juste au format AAAA-MM-JJ.
 func periodeDepuisRequete(r *http.Request) (string, string, string) {
 	aujourdhui := time.Now()
 	fin := aujourdhui.Format(formatDate)
@@ -161,6 +205,14 @@ func periodeDepuisRequete(r *http.Request) (string, string, string) {
 	return debut, fin, ""
 }
 
+// enregistrerPaiement ajoute un paiement dans la table paiements, dans la transaction de
+// l'appelant, et renvoie son identifiant. C'est le point d'entrée unique pour tracer un
+// encaissement (paiement Stripe, premium, publicité…).
+//
+// Pour une vente, le taux de commission en vigueur est lu dans parametres_finances et la
+// commission est calculée par la base, arrondie au centime : un changement de taux ultérieur
+// ne modifie pas les paiements passés. Un stripeID vide est enregistré comme NULL. Le statut
+// n'est pas fourni : la base applique sa valeur par défaut (« reussi »).
 func enregistrerPaiement(tx *sql.Tx, utilisateurID int, source string, referenceID *int, montant float64, stripeID string) (int, error) {
 	if !slices.Contains(sourcesPaiement, source) {
 		return 0, fmt.Errorf("source de paiement inconnue : %s", source)
@@ -180,6 +232,8 @@ func enregistrerPaiement(tx *sql.Tx, utilisateurID int, source string, reference
 	return id, err
 }
 
+// gererResumeFinances traite GET /api/admin/finances/resume?debut=&fin=, réservée aux
+// administrateurs. Renvoie le [ResumeFinances] de la période, ou 400 si une date est invalide.
 func (s *Serveur) gererResumeFinances(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.exigerRole(w, r, roleAdministrateur); !ok {
 		return
@@ -199,7 +253,12 @@ func (s *Serveur) gererResumeFinances(w http.ResponseWriter, r *http.Request) {
 	envoyerJSON(w, http.StatusOK, resume)
 }
 
-// Calcul partagé par la page Finances et le tableau de bord admin.
+// resumeFinances calcule le résumé financier d'une période ; le calcul est partagé par la
+// page Finances et le tableau de bord de l'administrateur.
+//
+// Seuls les paiements réussis comptent. La date de fin est incluse : la borne SQL est
+// « avant le lendemain de fin ». Toutes les sources apparaissent dans le résultat, même sans
+// paiement, pour que le graphique ait toujours les mêmes catégories.
 func (s *Serveur) resumeFinances(debut, fin string) (ResumeFinances, error) {
 	resume := ResumeFinances{Debut: debut, Fin: fin, RevenusParSource: make([]RevenuSource, 0), ParMois: make([]BilanMois, 0)}
 
@@ -254,6 +313,8 @@ func (s *Serveur) resumeFinances(debut, fin string) (ResumeFinances, error) {
 		return resume, err
 	}
 
+	// Bilan mois par mois : generate_series produit un mois par ligne, et chaque mois est
+	// borné par la période demandée (le premier et le dernier mois peuvent être partiels).
 	mois, err := s.db.Query(`
 		SELECT to_char(m.debut, 'YYYY-MM'),
 		       (SELECT COALESCE(sum(`+revenuPlateforme+`), 0) FROM paiements p
@@ -281,6 +342,12 @@ func (s *Serveur) resumeFinances(debut, fin string) (ResumeFinances, error) {
 	return resume, mois.Err()
 }
 
+// gererListePaiements traite GET /api/admin/finances/paiements?debut=&fin=&source=&statut=&page=,
+// réservée aux administrateurs.
+//
+// Les paiements sont triés du plus récent au plus ancien. Une source ou un statut inconnu est
+// ignoré plutôt que refusé. Les conditions sont assemblées avec des paramètres $n numérotés
+// au fur et à mesure : aucune valeur venant de la requête n'est collée dans le SQL.
 func (s *Serveur) gererListePaiements(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.exigerRole(w, r, roleAdministrateur); !ok {
 		return
@@ -342,6 +409,7 @@ func (s *Serveur) gererListePaiements(w http.ResponseWriter, r *http.Request) {
 	envoyerJSON(w, http.StatusOK, resultat)
 }
 
+// lireParametresFinances lit les réglages financiers (ligne d'identifiant 1).
 func (s *Serveur) lireParametresFinances() (ParametresFinances, error) {
 	var p ParametresFinances
 	err := s.db.QueryRow(
@@ -350,6 +418,8 @@ func (s *Serveur) lireParametresFinances() (ParametresFinances, error) {
 	return p, err
 }
 
+// gererParametresFinances traite GET /api/admin/finances/parametres, réservée aux
+// administrateurs : le taux de commission et le prix du premium en vigueur.
 func (s *Serveur) gererParametresFinances(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.exigerRole(w, r, roleAdministrateur); !ok {
 		return
@@ -363,6 +433,12 @@ func (s *Serveur) gererParametresFinances(w http.ResponseWriter, r *http.Request
 	envoyerJSON(w, http.StatusOK, p)
 }
 
+// gererModificationParametresFinances traite PUT /api/admin/finances/parametres, réservée aux
+// administrateurs.
+//
+// Le taux de commission doit rester entre [tauxCommissionMin] et [tauxCommissionMax] % et le
+// prix du premium entre [prixPremiumMin] et [prixPremiumMax] euros (400 sinon). Renvoie les
+// réglages enregistrés.
 func (s *Serveur) gererModificationParametresFinances(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.exigerRole(w, r, roleAdministrateur); !ok {
 		return
@@ -399,6 +475,8 @@ func (s *Serveur) gererModificationParametresFinances(w http.ResponseWriter, r *
 	envoyerJSON(w, http.StatusOK, p)
 }
 
+// gererListeAbonnementsAdmin traite GET /api/admin/finances/abonnements, réservée aux
+// administrateurs : tous les abonnements premium, les actifs en premier.
 func (s *Serveur) gererListeAbonnementsAdmin(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.exigerRole(w, r, roleAdministrateur); !ok {
 		return
@@ -430,6 +508,9 @@ func (s *Serveur) gererListeAbonnementsAdmin(w http.ResponseWriter, r *http.Requ
 	envoyerJSON(w, http.StatusOK, abonnements)
 }
 
+// gererListeCampagnesAdmin traite GET /api/admin/finances/campagnes, réservée aux
+// administrateurs : les campagnes publicitaires, les actives en premier. Les campagnes encore
+// en attente (pas encore payées) sont exclues.
 func (s *Serveur) gererListeCampagnesAdmin(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.exigerRole(w, r, roleAdministrateur); !ok {
 		return
@@ -468,6 +549,8 @@ func (s *Serveur) gererListeCampagnesAdmin(w http.ResponseWriter, r *http.Reques
 	envoyerJSON(w, http.StatusOK, campagnes)
 }
 
+// gererListeCharges traite GET /api/admin/finances/charges?debut=&fin=, réservée aux
+// administrateurs : les charges de la période, de la plus récente à la plus ancienne.
 func (s *Serveur) gererListeCharges(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.exigerRole(w, r, roleAdministrateur); !ok {
 		return
@@ -504,6 +587,9 @@ func (s *Serveur) gererListeCharges(w http.ResponseWriter, r *http.Request) {
 	envoyerJSON(w, http.StatusOK, charges)
 }
 
+// validerCharge vérifie une charge avant son enregistrement et renvoie le message d'erreur à
+// afficher, ou une chaîne vide si elle est correcte : libellé obligatoire de 150 caractères
+// au plus, catégorie connue, montant positif, date au format AAAA-MM-JJ.
 func validerCharge(entree ChargeEntree) string {
 	if entree.Libelle == "" {
 		return "libellé obligatoire"
@@ -523,6 +609,9 @@ func validerCharge(entree ChargeEntree) string {
 	return ""
 }
 
+// gererCreationCharge traite POST /api/admin/finances/charges, réservée aux administrateurs.
+// L'administrateur connecté est enregistré comme auteur. Renvoie 201 et la charge, ou 400 si
+// elle est invalide.
 func (s *Serveur) gererCreationCharge(w http.ResponseWriter, r *http.Request) {
 	adminID, ok := s.exigerRole(w, r, roleAdministrateur)
 	if !ok {
@@ -555,6 +644,8 @@ func (s *Serveur) gererCreationCharge(w http.ResponseWriter, r *http.Request) {
 	envoyerJSON(w, http.StatusCreated, c)
 }
 
+// gererSuppressionCharge traite DELETE /api/admin/finances/charges/{id}, réservée aux
+// administrateurs. Renvoie 204 sans contenu, ou 404 si la charge n'existe pas.
 func (s *Serveur) gererSuppressionCharge(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.exigerRole(w, r, roleAdministrateur); !ok {
 		return

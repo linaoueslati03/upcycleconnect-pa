@@ -1,3 +1,10 @@
+<?php /**
+ * Contenu commun du <head> des espaces et du back-office (inclus/entete.php) : polices, feuilles de style,
+ * Vue, vue-i18n, scripts communs, contrôle du rôle (exigerConnexion) et OneSignal. La page définit avant
+ * $titrePage (clé de traduction) ; espace/inclus/espace.php ou admin/inclus/espace.php fournit
+ * $rolesAutorises, $feuillesStyle et $scriptsEspace. Le contrôle du rôle dans le navigateur ne fait que
+ * rediriger : c'est l'API qui refuse réellement les données à un rôle non autorisé.
+ */ ?>
 <?php require_once __DIR__ . "/ressource.php"; ?>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -16,6 +23,7 @@
 <script src="<?= ressource("../assets/js/fenetre-modale.js") ?>"></script>
 <script src="<?= ressource("../assets/js/tutoriel.js") ?>"></script>
 <script src="<?= ressource("../assets/js/notifications-site.js") ?>"></script>
+<!-- Redirige vers la connexion sans jeton, vers « Accès refusé » (403) si le rôle n'est pas autorisé -->
 <script>exigerConnexion(...<?= json_encode($rolesAutorises) ?>);</script>
 <?php foreach ($scriptsEspace ?? [] as $script): ?>
 <script src="<?= ressource($script) ?>"></script>

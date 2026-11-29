@@ -6,6 +6,10 @@ import (
 	"time"
 )
 
+// EntreePlanning est une offre (formation, atelier ou événement) à laquelle
+// l'utilisateur est inscrit. Type vaut "formation", "atelier" ou "evenement" et
+// OffreID est l'identifiant de l'offre dans la table correspondante ;
+// Description, DateFin et Lieu valent nil s'ils ne sont pas renseignés.
 type EntreePlanning struct {
 	InscriptionID int        `json:"inscription_id"`
 	Type          string     `json:"type"`
@@ -17,6 +21,13 @@ type EntreePlanning struct {
 	Lieu          *string    `json:"lieu"`
 }
 
+// gererMonPlanning traite GET /api/moi/planning : pour l'utilisateur connecté
+// (tout rôle), elle renvoie les formations, ateliers et événements auxquels il
+// est inscrit, triés par date de début. Elle répond 401 sans connexion.
+//
+// Les inscriptions sont dans une seule table (type_offre + offre_id) : chaque
+// type d'offre est joint séparément, puis les trois résultats sont réunis par
+// UNION ALL.
 func (s *Serveur) gererMonPlanning(w http.ResponseWriter, r *http.Request) {
 	utilisateurID, err := s.utilisateurConnecte(r)
 	if err != nil {
@@ -71,6 +82,8 @@ func (s *Serveur) gererMonPlanning(w http.ResponseWriter, r *http.Request) {
 	envoyerJSON(w, http.StatusOK, planning)
 }
 
+// EntreePlanningSalarie est un événement ou un atelier dont le salarié s'occupe,
+// avec son statut de validation.
 type EntreePlanningSalarie struct {
 	Type      string     `json:"type"`
 	ID        int        `json:"id"`
@@ -81,6 +94,10 @@ type EntreePlanningSalarie struct {
 	Statut    string     `json:"statut"`
 }
 
+// gererPlanningSalarie traite GET /api/salaries/planning (salarié uniquement) :
+// elle renvoie, triés par date de début, les événements que le salarié a créés
+// ou auxquels il est affecté, et les ateliers qu'il a créés, dont il est
+// responsable ou intervenant.
 func (s *Serveur) gererPlanningSalarie(w http.ResponseWriter, r *http.Request) {
 	salarieID, _, ok := s.exigerSalarie(w, r)
 	if !ok {
@@ -117,6 +134,8 @@ func (s *Serveur) gererPlanningSalarie(w http.ResponseWriter, r *http.Request) {
 	envoyerJSON(w, http.StatusOK, planning)
 }
 
+// EntreePlanningGlobal est une ligne du planning de toute la plateforme : une
+// personne, sa participation à une offre ("inscrit" ou "anime") et l'offre.
 type EntreePlanningGlobal struct {
 	UtilisateurID int       `json:"utilisateur_id"`
 	Personne      string    `json:"personne"`
@@ -129,6 +148,14 @@ type EntreePlanningGlobal struct {
 	Lieu          *string   `json:"lieu"`
 }
 
+// gererPlanningsAdmin traite GET /api/admin/plannings (administrateur) : elle
+// renvoie le planning de tous les utilisateurs, trié par date puis par nom.
+//
+// La première partie de la requête liste les inscriptions ("inscrit"), la
+// seconde les animateurs ("anime") : créateur de l'offre, intervenant d'un
+// atelier ou salarié affecté à un événement. Dans cette seconde partie, UNION
+// (et non UNION ALL) supprime les doublons, par exemple un créateur également
+// déclaré intervenant.
 func (s *Serveur) gererPlanningsAdmin(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.exigerRole(w, r, roleAdministrateur); !ok {
 		return

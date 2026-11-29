@@ -12,13 +12,16 @@
 #   sh db/creer_base_vide.sh ma_base --remplacer     # supprime puis recrée la base si elle existe
 # Puis, pour que l'API l'utilise : DB_NAME=upcycleconnect_vide dans .env et « docker compose up -d api ».
 
+# Arrêt à la première erreur ; les commandes docker compose sont lancées depuis la racine du projet.
 set -e
 cd "$(dirname "$0")/.."
 
+# Paramètres : nom de la base, option --remplacer, et sites où créer un conteneur.
 BASE="${1:-upcycleconnect_vide}"
 REMPLACER="$2"
 SITES="Paris 10e;Paris 11e;Paris 13e;Paris 16e;Bourg-la-Reine;Ivry;Montreuil"
 
+# Le nom de base est inséré dans des commandes SQL : on n'accepte que des caractères sûrs.
 if ! printf '%s' "$BASE" | grep -Eq '^[a-z][a-z0-9_]{2,62}$'; then
     echo "Nom de base invalide : lettres minuscules, chiffres et _ uniquement." >&2
     exit 1
@@ -29,6 +32,7 @@ dans_postgres() {
     docker compose exec -T "$@" </dev/null
 }
 
+# Refuse d'écraser une base existante sans --remplacer.
 existe=$(dans_postgres postgres sh -c "psql -U \"\$POSTGRES_USER\" -d postgres -tAc \"SELECT 1 FROM pg_database WHERE datname = '$BASE'\"")
 if [ -n "$existe" ] && [ "$REMPLACER" != "--remplacer" ]; then
     echo "La base « $BASE » existe déjà. Relancez avec --remplacer pour la supprimer et la recréer." >&2
@@ -47,6 +51,7 @@ if ! printf '%s' "$EMAIL" | grep -Eq '^[^@ ]+@[^@ ]+\.[^@ ]+$' || [ -z "$PRENOM"
     exit 1
 fi
 
+# Saisie du mot de passe sans écho à l'écran.
 stty -echo 2>/dev/null || true
 printf "Mot de passe (12 caractères minimum, majuscule, minuscule, chiffre, caractère spécial) : "
 read -r MOT_DE_PASSE || true
@@ -55,6 +60,7 @@ read -r CONFIRMATION || true
 stty echo 2>/dev/null || true
 printf "\n"
 
+# Même règle de robustesse que l'application : 12 caractères, majuscule, minuscule, chiffre, caractère spécial.
 if [ "$MOT_DE_PASSE" != "$CONFIRMATION" ]; then
     echo "Les deux mots de passe ne correspondent pas." >&2
     exit 1
@@ -68,6 +74,7 @@ if [ "${#MOT_DE_PASSE}" -lt 12 ] \
     exit 1
 fi
 
+# Création de la base (après suppression de l'ancienne si --remplacer).
 if [ -n "$existe" ]; then
     echo "Suppression de l'ancienne base « $BASE »…"
     dans_postgres postgres sh -c "psql -U \"\$POSTGRES_USER\" -d postgres -qc 'DROP DATABASE \"$BASE\" WITH (FORCE)'"
@@ -104,6 +111,7 @@ DROP EXTENSION pgcrypto;
 COMMIT;
 SQL
 
+# Résumé de ce qui a été créé.
 dans_postgres postgres sh -c "psql -U \"\$POSTGRES_USER\" -d \"$BASE\" -tAc \"
     SELECT 'Base « $BASE » prête : '
         || (SELECT count(*) FROM utilisateurs) || ' utilisateur (administrateur), '

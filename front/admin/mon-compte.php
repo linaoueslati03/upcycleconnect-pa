@@ -1,4 +1,14 @@
 <?php
+/**
+ * Back-office : compte de l'administrateur connecté.
+ *
+ * Profil (nom, prénom, e-mail), changement de mot de passe (obligatoire après un mot de passe temporaire)
+ * et relance du tutoriel. Réutilise le script de la page « Mon compte » de l'espace membre
+ * (espace/js/mon-compte.js) et ses outils (espace/js/outils.js, déclaré dans $scriptsEspace).
+ * Accès : administrateur uniquement (admin/inclus/espace.php) ; l'API refuse aussi ces routes aux autres rôles.
+ *
+ * @see ../espace/js/mon-compte.js
+ */
 require "inclus/espace.php";
 $titrePage = "nav.mon_compte";
 $scriptsEspace = ["../espace/js/outils.js"];
@@ -22,6 +32,7 @@ $scriptsEspace = ["../espace/js/outils.js"];
 
             <p v-if="motDePasseObligatoire" class="erreur">{{ $t('compte.changement_obligatoire') }}</p>
 
+            <!-- Profil, mot de passe et tutoriel -->
             <div class="mise-en-page-admin">
 
                 <div class="carte carte-formulaire">
@@ -52,6 +63,7 @@ $scriptsEspace = ["../espace/js/outils.js"];
 
             </div>
 
+            <!-- Fenêtre modale : modifier le profil -->
             <fenetre-modale :ouverte="profilOuvert" :titre="$t('compte.profil')" @fermer="profilOuvert = false">
                 <form @submit.prevent="enregistrerProfil">
                     <div class="form-group">
@@ -80,6 +92,7 @@ $scriptsEspace = ["../espace/js/outils.js"];
                 </form>
             </fenetre-modale>
 
+            <!-- Fenêtre modale : changer le mot de passe -->
             <fenetre-modale :ouverte="motDePasseOuvert" :titre="$t('compte.changer_mot_de_passe')" @fermer="motDePasseOuvert = false">
                 <form @submit.prevent="changerMotDePasse">
                     <p v-if="motDePasseObligatoire" class="erreur">{{ $t('compte.changement_obligatoire') }}</p>

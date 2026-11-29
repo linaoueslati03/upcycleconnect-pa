@@ -10,6 +10,8 @@ import (
 	"testing"
 )
 
+// requeteRecue garde ce que le faux serveur OneSignal a reçu : l'en-tête
+// Authorization et les champs utiles du corps JSON.
 type requeteRecue struct {
 	Autorisation string
 	Corps        struct {
@@ -21,6 +23,14 @@ type requeteRecue struct {
 	}
 }
 
+// fauxOneSignal démarre un faux serveur OneSignal local (httptest) qui
+// enregistre chaque requête reçue et répond avec le code statut et le corps
+// donné par reponse (numero est le rang de la requête, à partir de 1). Il
+// redirige urlOneSignal vers ce serveur et définit des clés de test.
+//
+// Elle renvoie la liste des requêtes reçues et une fonction à appeler en fin de
+// test pour rétablir l'adresse d'origine et arrêter le serveur. Un verrou
+// protège la liste, car le serveur répond dans une autre goroutine.
 func fauxOneSignal(t *testing.T, statut int, reponse func(numero int) string) (*[]requeteRecue, func()) {
 	t.Helper()
 	var verrou sync.Mutex
@@ -48,8 +58,13 @@ func fauxOneSignal(t *testing.T, statut int, reponse func(numero int) string) (*
 	}
 }
 
+// contenuTest est une notification bilingue utilisée par les tests d'envoi.
 var contenuTest = ContenuNotification{TitreFR: "Bonjour", MessageFR: "Message", TitreEN: "Hello", MessageEN: "Message EN"}
 
+// TestEnvoiContenuEtDestinataires vérifie qu'un envoi produit une seule requête
+// avec la clé d'API, l'application, le canal push, les destinataires désignés
+// par leur identifiant externe et les textes français et anglais, et renvoie
+// l'identifiant de notification de OneSignal.
 func TestEnvoiContenuEtDestinataires(t *testing.T) {
 	recues, fermer := fauxOneSignal(t, http.StatusOK, func(int) string { return `{"id":"notif-1"}` })
 	defer fermer()
@@ -77,6 +92,9 @@ func TestEnvoiContenuEtDestinataires(t *testing.T) {
 	}
 }
 
+// TestEnvoiDecoupeParPaquets vérifie qu'une liste plus longue que
+// destinatairesParEnvoi est découpée en plusieurs requêtes (3 ici) sans perdre
+// de destinataire, et que les identifiants renvoyés sont réunis par des virgules.
 func TestEnvoiDecoupeParPaquets(t *testing.T) {
 	recues, fermer := fauxOneSignal(t, http.StatusOK, func(n int) string { return fmt.Sprintf(`{"id":"notif-%d"}`, n) })
 	defer fermer()
@@ -101,6 +119,9 @@ func TestEnvoiDecoupeParPaquets(t *testing.T) {
 	}
 }
 
+// TestEnvoiErreurs vérifie que l'envoi renvoie une erreur explicite quand
+// OneSignal répond par un code HTTP d'erreur, signale qu'aucun destinataire
+// n'est abonné, ou renvoie une réponse qui n'est pas du JSON.
 func TestEnvoiErreurs(t *testing.T) {
 	cas := map[string]struct {
 		statut  int
@@ -123,6 +144,8 @@ func TestEnvoiErreurs(t *testing.T) {
 	}
 }
 
+// TestEnvoiSansConfiguration vérifie que l'envoi est refusé, sans appel réseau,
+// quand les variables ONESIGNAL_APP_ID et ONESIGNAL_REST_API_KEY sont vides.
 func TestEnvoiSansConfiguration(t *testing.T) {
 	t.Setenv("ONESIGNAL_APP_ID", "")
 	t.Setenv("ONESIGNAL_REST_API_KEY", "")
@@ -131,6 +154,11 @@ func TestEnvoiSansConfiguration(t *testing.T) {
 	}
 }
 
+// TestValidationDemande vérifie les règles de validation d'une notification
+// envoyée par l'administrateur (cible connue, titre et message obligatoires,
+// destinataire pour la cible utilisateur, classe prédite connue, longueur
+// maximale du titre) et que les textes anglais vides reprennent le français,
+// espaces retirés.
 func TestValidationDemande(t *testing.T) {
 	classes := []string{"formation", "depot"}
 	id := 5
@@ -162,6 +190,9 @@ func TestValidationDemande(t *testing.T) {
 	}
 }
 
+// TestNotificationAutomatiqueBilingue vérifie qu'une notification automatique
+// ([envoyerNotification]) est envoyée au bon destinataire avec le texte
+// français repris pour l'anglais.
 func TestNotificationAutomatiqueBilingue(t *testing.T) {
 	recues, fermer := fauxOneSignal(t, http.StatusOK, func(int) string { return `{"id":"notif-auto"}` })
 	defer fermer()

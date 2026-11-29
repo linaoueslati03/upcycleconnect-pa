@@ -1,4 +1,17 @@
 <?php
+/**
+ * Formations proposées par le salarié connecté.
+ *
+ * Liste filtrée par statut, création et modification d'une formation (dates, lieu, nombre de places, tarif),
+ * suppression, et « Valider » réservé par l'API à un salarié responsable. L'adresse formations?modifier=12
+ * ouvre directement le formulaire de modification.
+ *
+ * Rôles autorisés : salarié.
+ * Le contrôle du rôle dans le navigateur vient de espace/inclus/espace.php ; l'API vérifie aussi le rôle.
+ * Données : GET et POST /api/formations, PUT et DELETE /api/formations/{id}, POST /api/formations/{id}/valider.
+ *
+ * @see js/formations.js
+ */
 require "inclus/espace.php";
 $titrePage = "salaries.formations.titre";
 ?>
@@ -21,6 +34,7 @@ $titrePage = "salaries.formations.titre";
                 </button>
             </div>
 
+            <!-- Filtre par statut -->
             <div class="filtres">
                 <button
                     v-for="filtre in filtres"
@@ -94,6 +108,7 @@ $titrePage = "salaries.formations.titre";
                     </button>
                 </div>
             </div>
+            <!-- Fenêtre modale : créer ou modifier une formation -->
             <fenetre-modale :ouverte="formulaireOuvert" :titre="editionId ? $t('salaries.formations.modifier') : $t('salaries.formations.creer')" @fermer="formulaireOuvert = false">
                 <form @submit.prevent="enregistrer">
                 <div class="form-group">

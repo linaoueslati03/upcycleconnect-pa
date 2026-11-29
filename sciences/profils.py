@@ -1,5 +1,14 @@
+"""Profils de comportement des acteurs simulés par generer_donnees.py.
+
+Chaque profil fixe le rôle, la part des acteurs, le rythme des demandes, la préférence pour
+chaque type de demande et pour chaque matériau. SUITES rend la prochaine demande dépendante
+de la précédente, ce qui donne au modèle de prédiction un signal à apprendre.
+"""
+
+# Les six types de demande, qui sont aussi les classes prédites par le modèle.
 TYPES_DEMANDE = ["formation", "atelier", "evenement", "depot", "achat_annonce", "premium"]
 
+# Sites de l'association et poids relatif de chacun dans le tirage d'un site.
 SITES = {
     "Paris 10e": 1.0,
     "Paris 11e": 1.6,
@@ -10,6 +19,8 @@ SITES = {
     "Montreuil": 1.5,
 }
 
+# Profils d'acteurs : rôle, part de la population, demandes par mois, poids de chaque type de demande,
+# annonces publiées par mois, part de ventes parmi ces annonces et poids de chaque matériau.
 PROFILS = {
     "apprenant": {
         "role": "particulier",
@@ -58,6 +69,8 @@ PROFILS = {
     },
 }
 
+# Multiplicateurs appliqués aux préférences selon la demande précédente (par exemple,
+# après une formation, une nouvelle formation ou un atelier devient plus probable).
 SUITES = {
     "formation": {"formation": 1.8, "atelier": 1.5},
     "atelier": {"atelier": 1.6, "evenement": 1.4},
@@ -67,16 +80,43 @@ SUITES = {
     "premium": {"achat_annonce": 1.6},
 }
 
+# Probabilité d'une demande tirée au hasard, sans tenir compte du profil (bruit réaliste).
 PART_HORS_PROFIL = 0.15
+# Probabilité qu'une demande ait lieu sur le site habituel de l'acteur.
 PART_SITE_HABITUEL = 0.75
 
 
 def tirer_poids(rng, poids):
+    """Tire une clé au hasard, proportionnellement à son poids.
+
+    Les clés de poids nul ou négatif ne peuvent pas être tirées.
+
+    Args:
+        rng (random.Random): générateur aléatoire (graine fixée pour la reproductibilité).
+        poids (dict): clé -> poids.
+
+    Returns:
+        la clé tirée.
+    """
     cles = [c for c, p in poids.items() if p > 0]
     return rng.choices(cles, weights=[poids[c] for c in cles])[0]
 
 
 def tirer_demande(rng, profil, derniere, types_permis):
+    """Tire le type de la prochaine demande d'un acteur.
+
+    Dans PART_HORS_PROFIL des cas, le type est tiré uniformément parmi ceux que le profil pratique ;
+    sinon, selon les préférences du profil multipliées par les bonus de SUITES liés à la demande précédente.
+
+    Args:
+        rng (random.Random): générateur aléatoire.
+        profil (str): nom du profil (clé de PROFILS).
+        derniere (str | None): type de la demande précédente, None pour la première.
+        types_permis (list[str]): types autorisés à ce moment (Premium exclu s'il est déjà actif, par exemple).
+
+    Returns:
+        str: le type de demande tiré.
+    """
     if rng.random() < PART_HORS_PROFIL:
         candidats = [t for t in types_permis if PROFILS[profil]["preferences"][t] > 0]
         return rng.choice(candidats)

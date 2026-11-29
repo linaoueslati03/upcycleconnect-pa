@@ -1,4 +1,17 @@
 <?php
+/**
+ * Page de résultat d'une commande (achat d'annonce, inscription payante, abonnement, campagne).
+ *
+ * Page de retour de Stripe Checkout (paramètre ?commande=, et ?stripe=cancel en cas d'abandon) : tant que la
+ * commande est en attente, la page interroge l'API toutes les trois secondes jusqu'à la confirmation du
+ * paiement ; elle affiche ensuite le succès (avec la facture) ou l'annulation / l'expiration.
+ * Hors menu : ses rôles sont déclarés dans $pagesHorsMenu (espace/inclus/espace.php).
+ *
+ * Rôles autorisés : particulier, professionnel.
+ * Le contrôle du rôle dans le navigateur vient de espace/inclus/espace.php ; l'API vérifie aussi le rôle.
+ *
+ * @see js/paiement.js
+ */
 require "inclus/espace.php";
 $titrePage = "paiement.titre";
 ?>
@@ -23,10 +36,12 @@ $titrePage = "paiement.titre";
 
             <section v-if="commande" class="carte carte-paiement" :class="'paiement-' + commande.statut">
 
-                <div v-if="commande.statut === 'en_attente'">
+                <!-- Retour de Stripe après paiement : attente de la confirmation envoyée par le webhook -->
+                <div v-if="commande.statut === 'en_attente' && retourStripe">
                     <p>{{ $t('paiement.confirmation_en_cours') }}</p>
                 </div>
 
+                <!-- En attente sans paiement : récapitulatif, payer (nouvelle session Stripe) ou annuler -->
                 <template v-else-if="commande.statut === 'en_attente'">
                         <h2>{{ $t('paiement.recapitulatif') }}</h2>
                         <dl class="recapitulatif-paiement">

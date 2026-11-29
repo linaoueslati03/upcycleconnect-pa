@@ -1,9 +1,12 @@
 /* =========================================================
-   Charte UpcycleConnect
+   Charte UpcycleConnect : feuille commune à toutes les pages (accueil, forum, projets,
+   connexion, inscription, erreur, et les espaces via inclus/entete.php)
    - bleu nuit du panneau de la page de connexion pour le menu
    - vert de la charte pour les boutons d'action
    - fonds clairs, bandeau de titre et panneaux beiges inspirés des maquettes
    ========================================================= */
+
+/* ---------- Variables de la charte ---------- */
 
 :root {
     --vert: #2E7D32;
@@ -29,6 +32,8 @@
     --largeur-menu: 270px;
 }
 
+/* ---------- Base ---------- */
+
 * {
     box-sizing: border-box;
 }
@@ -43,7 +48,8 @@ body {
     font-family: var(--police-texte);
 }
 
-/* La page de connexion et l'inscription gardent leur propre feuille (connexion.css) */
+/* La page de connexion et l'inscription gardent leur propre feuille (connexion.css).
+   :where() a une spécificité nulle : ces règles générales cèdent devant celles des feuilles de page. */
 :where(body:not(.page-connexion)) {
     background: var(--fond);
     color: var(--texte);
@@ -112,6 +118,7 @@ body {
 
 /* ---------- Menu latéral (même bleu nuit que la page de connexion) ---------- */
 
+/* Menu fixé à gauche ; z-index 50 pour rester au-dessus du contenu qui défile */
 aside {
     position: fixed;
     left: 0;
@@ -532,12 +539,8 @@ legend {
 a.nav-button,
 a#toggle-button,
 a.btn-primary {
-    color: inherit;
-    text-decoration: none;
-}
-
-a.btn-primary {
     color: #fff;
+    text-decoration: none;
 }
 
 .lien-action {
@@ -621,6 +624,7 @@ a.btn-primary {
     font-weight: 600;
 }
 
+/* Début du message coupé après 3 lignes (line-clamp, encore préfixé -webkit-) */
 .sujet-moderation .discret {
     display: -webkit-box;
     margin-top: 4px;
@@ -968,6 +972,8 @@ a.btn-primary {
     }
 }
 
+/* ---------- Compléments communs ---------- */
+
 /* En-tête de carte : titre à gauche, bouton d'ajout à droite */
 .entete-carte {
     margin-bottom: 18px;
@@ -1051,6 +1057,7 @@ body.modale-ouverte {
     overflow: hidden;
 }
 
+/* z-index 200 : au-dessus du menu latéral et des fiches latérales (50) */
 .modale-fond {
     position: fixed;
     inset: 0;
@@ -1385,7 +1392,7 @@ a.carte:hover,
     color: var(--vert);
 }
 
-/* Chiffres clés : léger effet de lueur au survol de la carte */
+/* Chiffres clés : léger agrandissement au survol de la carte */
 .chiffre-cle,
 .chiffre-finances {
     transition: transform 0.3s ease;
@@ -1397,22 +1404,8 @@ a.carte:hover,
     transform: scale(1.05);
 }
 
-/* Tutoriel (fenêtre existante de l'accueil) */
-.fond-modal {
-    animation: fondu 0.25s ease backwards;
-    backdrop-filter: blur(4px);
-}
-
-.fond-modal .modal {
-    animation: apparaitre 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2) backwards;
-}
-
-@keyframes fondu {
-    from {
-        opacity: 0;
-    }
-}
-
+/* Accessibilité : si le système demande moins d'animations, toutes sont coupées
+   (!important pour l'emporter sur chaque règle d'animation ou de transition) */
 @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
@@ -1427,6 +1420,7 @@ a.carte:hover,
    Tutoriel de première connexion (overlays bloquants)
    ========================================================= */
 
+/* z-index 300 à 302 : le tutoriel passe au-dessus de tout, modales comprises (200) */
 /* Couche transparente au-dessus de toute la page : intercepte les clics pendant la visite */
 .tuto-fond {
     position: fixed;
@@ -1563,6 +1557,8 @@ a.carte:hover,
         animation: none;
     }
 }
+
+/* ---------- Composants propres à certaines pages ---------- */
 
 /* Documents PDF archivés (admin > Documents, espace > Mon compte) */
 .nombre-pill {
@@ -1843,6 +1839,7 @@ a.carte:hover,
     text-align: center;
 }
 
+/* z-index 900 : le panneau des notifications reste au-dessus du contenu et des modales */
 .panneau-notifications {
     position: fixed;
     bottom: 16px;

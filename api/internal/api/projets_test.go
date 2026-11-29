@@ -2,7 +2,9 @@ package api
 
 import "testing"
 
-// Seuls les vrais JPG, PNG et WebP sont acceptés, d'après leur contenu (un faux .jpg est refusé).
+// TestTypePhoto vérifie que [typePhoto] n'accepte que les vrais JPG, PNG et WebP, reconnus
+// d'après leur contenu et non leur extension : GIF, PDF, SVG et texte (un faux .jpg, par
+// exemple) renvoient une chaîne vide.
 func TestTypePhoto(t *testing.T) {
 	cas := map[string]struct {
 		contenu []byte
@@ -23,6 +25,8 @@ func TestTypePhoto(t *testing.T) {
 	}
 }
 
+// TestMomentsEtape vérifie la liste des moments autorisés pour une étape de projet
+// (avant, pendant, apres) et le refus de toute autre valeur, y compris « après » accentué.
 func TestMomentsEtape(t *testing.T) {
 	for _, m := range []string{"avant", "pendant", "apres"} {
 		if !momentsEtape[m] {

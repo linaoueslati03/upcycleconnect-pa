@@ -10,11 +10,19 @@ import (
 // Notifications affichées dans le site (cloche de l'espace). Chaque appel à notifierUtilisateur()
 // les enregistre ici, ce qui marche sans HTTPS ni OneSignal ; le push reste un bonus.
 
-// Base utilisée par notifierUtilisateur(), qui est appelée depuis tout le code sans le Serveur.
+// baseNotifications est la connexion utilisée par [notifierUtilisateur], qui est
+// appelée depuis tout le code sans accès au [Serveur]. Elle est renseignée à la
+// création du serveur ; tant qu'elle vaut nil, aucune notification n'est
+// enregistrée.
 var baseNotifications *sql.DB
 
+// notificationsAffichees est le nombre maximal de notifications, les plus
+// récentes, renvoyées par [Serveur.gererMesNotifications].
 const notificationsAffichees = 30
 
+// NotificationSite représente une notification de la table
+// notifications_utilisateurs. Lien est la page de l'espace à ouvrir au clic, ou
+// nil s'il n'y en a pas.
 type NotificationSite struct {
 	ID           int       `json:"id"`
 	Titre        string    `json:"titre"`
@@ -24,6 +32,9 @@ type NotificationSite struct {
 	DateCreation time.Time `json:"date_creation"`
 }
 
+// enregistrerNotificationSite ajoute une notification dans la cloche de
+// l'utilisateur. Un lien vide est enregistré comme NULL. Une erreur est
+// seulement écrite dans le journal, pour ne pas faire échouer l'action appelante.
 func enregistrerNotificationSite(utilisateurID int, titre, message, lien string) {
 	if baseNotifications == nil {
 		return
@@ -40,6 +51,10 @@ func enregistrerNotificationSite(utilisateurID int, titre, message, lien string)
 	}
 }
 
+// gererMesNotifications traite GET /api/moi/notifications : pour l'utilisateur
+// connecté (tout rôle), elle renvoie ses [notificationsAffichees] notifications
+// les plus récentes et le nombre total de notifications non lues, affiché sur la
+// cloche. Elle répond 401 sans connexion.
 func (s *Serveur) gererMesNotifications(w http.ResponseWriter, r *http.Request) {
 	utilisateurID, err := s.utilisateurConnecte(r)
 	if err != nil {
@@ -76,6 +91,10 @@ func (s *Serveur) gererMesNotifications(w http.ResponseWriter, r *http.Request) 
 	envoyerJSON(w, http.StatusOK, resultat)
 }
 
+// gererNotificationLue traite PUT /api/moi/notifications/{id}/lue : elle marque
+// une notification comme lue et répond 204. La condition sur utilisateur_id
+// empêche de modifier la notification d'un autre utilisateur, qui reçoit alors
+// 404 comme pour une notification inexistante.
 func (s *Serveur) gererNotificationLue(w http.ResponseWriter, r *http.Request) {
 	utilisateurID, err := s.utilisateurConnecte(r)
 	if err != nil {
@@ -100,8 +119,10 @@ func (s *Serveur) gererNotificationLue(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// Notification de test envoyée à soi-même depuis Mon compte : elle arrive dans la cloche du site
-// et, si le navigateur est abonné, en push. La réponse dit si l'envoi à OneSignal a réussi.
+// gererNotificationTest traite POST /api/moi/notifications/test : l'utilisateur
+// connecté s'envoie une notification de test depuis Mon compte. Elle arrive dans
+// la cloche du site et, si le navigateur est abonné, en push. La réponse
+// {"push": "envoyee"} ou {"push": "echec"} dit si l'envoi à OneSignal a réussi.
 func (s *Serveur) gererNotificationTest(w http.ResponseWriter, r *http.Request) {
 	utilisateurID, err := s.utilisateurConnecte(r)
 	if err != nil {
@@ -119,6 +140,9 @@ func (s *Serveur) gererNotificationTest(w http.ResponseWriter, r *http.Request) 
 	envoyerJSON(w, http.StatusOK, resultat)
 }
 
+// gererToutesNotificationsLues traite PUT /api/moi/notifications/lues : elle
+// marque comme lues toutes les notifications de l'utilisateur connecté et répond
+// 204.
 func (s *Serveur) gererToutesNotificationsLues(w http.ResponseWriter, r *http.Request) {
 	utilisateurID, err := s.utilisateurConnecte(r)
 	if err != nil {

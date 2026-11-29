@@ -1,4 +1,14 @@
 <?php
+/**
+ * Back-office : langues de l'interface.
+ *
+ * Ajout d'une langue, import de son fichier de traduction JSON, activation, désactivation et suppression
+ * (fenêtre de confirmation qui indique le nombre d'utilisateurs concernés). La langue par défaut ne peut pas
+ * être modifiée. Un modèle à traduire est proposé au téléchargement (assets/locales/fr.json).
+ * Accès : administrateur uniquement (admin/inclus/espace.php) ; l'API refuse aussi ces routes aux autres rôles.
+ *
+ * @see js/langues.js
+ */
 require "inclus/espace.php";
 $titrePage = "nav.langues";
 ?>
@@ -23,6 +33,7 @@ $titrePage = "nav.langues";
             <p v-if="erreur" class="erreur">{{ erreur }}</p>
             <p v-if="succes" class="succes">{{ succes }}</p>
 
+            <!-- Liste des langues et procédure d'ajout -->
             <div class="mise-en-page-admin">
 
                 <section class="carte">
@@ -78,6 +89,7 @@ $titrePage = "nav.langues";
 
             </div>
 
+            <!-- Fenêtre modale : confirmation de suppression -->
             <fenetre-modale :ouverte="suppression.ouverte" @fermer="suppression.ouverte = false"
                 :titre="$t('admin.langues.supprimer_titre', { langue: suppression.langue ? suppression.langue.libelle : '' })">
                 <template v-if="suppression.langue">
@@ -98,6 +110,7 @@ $titrePage = "nav.langues";
                 </template>
             </fenetre-modale>
 
+            <!-- Fenêtre modale : ajouter une langue -->
             <fenetre-modale :ouverte="ajoutOuvert" :titre="$t('admin.langues.ajouter')" @fermer="ajoutOuvert = false">
                     <form @submit.prevent="ajouter">
                         <div class="form-group">

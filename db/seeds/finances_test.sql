@@ -1,5 +1,10 @@
+-- Données financières de démonstration sur les douze derniers mois, pour le reporting et le modèle de prédiction :
+-- professionnels et particuliers, abonnements Premium, formations payées, ventes avec commission,
+-- paiements échoués, projets sponsorisés, campagnes publicitaires et charges.
+-- Les dates sont relatives à now() ; la graine fixe rend les valeurs aléatoires reproductibles.
 DO $$ BEGIN PERFORM setseed(0.42); END $$;
 
+-- Comptes de test supplémentaires (rôle, abonnement et ancienneté en mois).
 INSERT INTO utilisateurs (role_id, nom, prenom, email, mot_de_passe_hash, langue_preferee_id, abonnement, date_creation)
     SELECT r.id, u.nom, u.prenom, u.email,
         '$2a$10$HDK2AXzOOGuvVHeeI759R.Xz2oREQp2BAQRL381FMBAvIrXZZGqGO', 1, u.abonnement,
@@ -23,6 +28,7 @@ INSERT INTO utilisateurs (role_id, nom, prenom, email, mot_de_passe_hash, langue
     ) AS u(role, nom, prenom, email, abonnement, anciennete)
     JOIN roles r ON r.code = u.role;
 
+-- Historique des abonnements Premium (actifs, résiliés ou expirés).
 INSERT INTO abonnements (utilisateur_id, montant_mensuel, statut, stripe_abonnement_id, date_debut, date_fin)
     SELECT u.id, a.montant, a.statut, 'sub_test_' || u.id || '_' || a.debut,
         (date_trunc('month', now()) - make_interval(months => a.debut))::date,
@@ -37,6 +43,7 @@ INSERT INTO abonnements (utilisateur_id, montant_mensuel, statut, stripe_abonnem
     ) AS a(email, montant, statut, debut, fin)
     JOIN utilisateurs u ON u.email = a.email;
 
+-- Un paiement d'abonnement par mois d'abonnement.
 INSERT INTO paiements (utilisateur_id, source, reference_id, montant, stripe_id, date_paiement)
     SELECT a.utilisateur_id, 'abonnement', a.id, a.montant_mensuel,
         'pi_test_abo_' || a.id || '_' || to_char(echeance, 'YYYYMM'),
@@ -49,6 +56,7 @@ INSERT INTO paiements (utilisateur_id, source, reference_id, montant, stripe_id,
     ) AS echeance
     WHERE a.stripe_abonnement_id LIKE 'sub_test_%';
 
+-- Formations passées (terminées) qui servent de support aux inscriptions payées.
 INSERT INTO formations (titre, description, date_debut, lieu, nb_places, tarif, statut, createur_id)
     SELECT f.titre, 'Session passée utilisée pour les données financières de test.',
         date_trunc('month', now()) - make_interval(months => f.mois) + interval '14 days 10 hours',
@@ -68,6 +76,7 @@ INSERT INTO formations (titre, description, date_debut, lieu, nb_places, tarif, 
     ) AS f(titre, lieu, tarif, mois)
     CROSS JOIN (SELECT utilisateur_id FROM salaries LIMIT 1) s;
 
+-- Inscriptions payées à ces formations.
 INSERT INTO inscriptions (utilisateur_id, type_offre, offre_id, date_inscription, statut_paiement, montant_paye)
     SELECT u.id, 'formation', f.id,
         f.date_debut - make_interval(days => 3 + floor(random() * 20)::int),
@@ -81,12 +90,14 @@ INSERT INTO inscriptions (utilisateur_id, type_offre, offre_id, date_inscription
       AND u.date_creation < f.date_debut
       AND random() < 0.55;
 
+-- Paiements correspondant à ces inscriptions.
 INSERT INTO paiements (utilisateur_id, source, reference_id, montant, stripe_id, date_paiement)
     SELECT i.utilisateur_id, 'formation', i.offre_id, i.montant_paye,
         'pi_test_ins_' || i.id, i.date_inscription
     FROM inscriptions i
     WHERE i.type_offre = 'formation' AND i.statut_paiement = 'paye';
 
+-- Annonces de vente.
 INSERT INTO annonces (utilisateur_id, titre, description, type, prix, categorie_id, localisation, statut, date_creation)
     SELECT vendeur.id,
         (ARRAY['Lot de planches en chêne', 'Chaises bistrot à restaurer', 'Chutes de cuir', 'Radiateur en fonte',
@@ -109,6 +120,7 @@ INSERT INTO annonces (utilisateur_id, titre, description, type, prix, categorie_
         SELECT id FROM categories_materiaux WHERE n > 0 ORDER BY random() LIMIT 1
     ) AS c;
 
+-- Ventes : paiement de l'acheteur avec commission de la plateforme (quelques remboursements).
 INSERT INTO paiements (utilisateur_id, source, reference_id, montant, taux_commission, montant_commission,
                        statut, stripe_id, date_paiement)
     SELECT acheteur.id, 'vente', a.id, a.prix, taux.valeur,
@@ -128,12 +140,14 @@ INSERT INTO paiements (utilisateur_id, source, reference_id, montant, taux_commi
     ) AS acheteur
     WHERE a.description = 'Annonce vendue, utilisée pour les données financières de test.';
 
+-- Paiements d'abonnement échoués.
 INSERT INTO paiements (utilisateur_id, source, reference_id, montant, statut, stripe_id, date_paiement)
     SELECT u.id, 'abonnement', NULL, 20.00, 'echoue', 'pi_test_echec_' || n,
         date_trunc('month', now()) - make_interval(months => n * 3) + interval '9 hours'
     FROM generate_series(1, 3) AS n
     JOIN utilisateurs u ON u.email = 'fontaine.textile@upcycleconnect.fr';
 
+-- Projets d'upcycling partagés, certains sponsorisés.
 INSERT INTO projets_upcycling (utilisateur_id, titre, description, partage_public, sponsorise, date_creation)
     SELECT u.id, p.titre, p.description, TRUE, p.sponsorise, now() - make_interval(months => p.mois)
     FROM (VALUES
@@ -146,6 +160,7 @@ INSERT INTO projets_upcycling (utilisateur_id, titre, description, partage_publi
     ) AS p(email, titre, description, sponsorise, mois)
     JOIN utilisateurs u ON u.email = p.email;
 
+-- Campagnes publicitaires sur ces projets.
 INSERT INTO campagnes_publicitaires (utilisateur_id, cible_type, cible_id, montant_mensuel, statut, date_debut, date_fin)
     SELECT p.utilisateur_id, 'projet', p.id, c.montant, c.statut,
         (date_trunc('month', now()) - make_interval(months => c.debut))::date,
@@ -158,6 +173,7 @@ INSERT INTO campagnes_publicitaires (utilisateur_id, cible_type, cible_id, monta
     ) AS c(titre, montant, statut, debut, fin)
     JOIN projets_upcycling p ON p.titre = c.titre;
 
+-- Un paiement de publicité par mois de campagne.
 INSERT INTO paiements (utilisateur_id, source, reference_id, montant, stripe_id, date_paiement)
     SELECT c.utilisateur_id, 'publicite', c.id, c.montant_mensuel,
         'pi_test_pub_' || c.id || '_' || to_char(echeance, 'YYYYMM'),
@@ -169,6 +185,7 @@ INSERT INTO paiements (utilisateur_id, source, reference_id, montant, stripe_id,
         interval '1 month'
     ) AS echeance;
 
+-- Charges mensuelles récurrentes de l'association (montant légèrement variable).
 INSERT INTO charges (libelle, categorie, montant, date_charge, auteur_id)
     SELECT ch.libelle, ch.categorie, round((ch.montant * (0.95 + random() * 0.1))::numeric, 2),
         (date_trunc('month', now()) - make_interval(months => m))::date + ch.jour,
@@ -182,6 +199,7 @@ INSERT INTO charges (libelle, categorie, montant, date_charge, auteur_id)
     ) AS ch(libelle, categorie, montant, jour)
     WHERE (date_trunc('month', now()) - make_interval(months => m))::date + ch.jour <= CURRENT_DATE;
 
+-- Charges ponctuelles.
 INSERT INTO charges (libelle, categorie, montant, date_charge, auteur_id)
     SELECT ch.libelle, ch.categorie, ch.montant,
         (date_trunc('month', now()) - make_interval(months => ch.mois))::date + 15,

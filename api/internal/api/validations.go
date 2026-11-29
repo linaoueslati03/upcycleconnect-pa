@@ -9,17 +9,26 @@ import (
 	"time"
 )
 
+// tableOffre associe un type d'offre à sa table et à la colonne qui enregistre
+// qui l'a validée.
 type tableOffre struct {
 	table      string
 	validateur string
 }
 
+// tablesOffres fait correspondre le paramètre {type} de la route à la table de
+// l'offre. Ces noms sont concaténés dans le SQL : la liste fermée empêche
+// qu'un nom de table arbitraire venu du client se retrouve dans la requête.
+// Pour un atelier, le validateur est enregistré dans responsable_id.
 var tablesOffres = map[string]tableOffre{
 	"formation": {table: "formations", validateur: "valide_par_id"},
 	"atelier":   {table: "ateliers", validateur: "responsable_id"},
 	"evenement": {table: "evenements", validateur: "valide_par_id"},
 }
 
+// OffreAValider est une formation, un atelier ou un événement en attente de
+// validation, avec le nom de son créateur. Site ne concerne que les
+// événements ; NbPlaces et Tarif ne concernent que les formations.
 type OffreAValider struct {
 	Type        string     `json:"type"`
 	ID          int        `json:"id"`
@@ -35,11 +44,18 @@ type OffreAValider struct {
 	CreatedAt   time.Time  `json:"created_at"`
 }
 
+// DecisionOffreEntree est le corps attendu par PUT /api/validations/{type}/{id} :
+// Decision vaut "valider" ou "refuser", et Motif est obligatoire pour un refus.
 type DecisionOffreEntree struct {
 	Decision string `json:"decision"`
 	Motif    string `json:"motif"`
 }
 
+// gererListeValidations traite GET /api/admin/validations (administrateur) : elle
+// renvoie toutes les offres en attente de validation, des plus anciennes aux
+// plus récentes (date de création). Les colonnes absentes d'un type d'offre
+// sont remplacées par des NULL typés pour que les trois SELECT puissent être
+// réunis par UNION ALL.
 func (s *Serveur) gererListeValidations(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.exigerRole(w, r, roleAdministrateur); !ok {
 		return
@@ -81,6 +97,14 @@ func (s *Serveur) gererListeValidations(w http.ResponseWriter, r *http.Request) 
 	envoyerJSON(w, http.StatusOK, offres)
 }
 
+// gererDecisionOffre traite PUT /api/validations/{type}/{id} : un salarié
+// responsable ou un administrateur valide (statut publie) ou refuse (statut
+// refuse, avec motif) une offre en attente. Le créateur de l'offre est notifié ;
+// à la validation, la fiche PDF de l'offre est archivée.
+//
+// Réponses : 403 pour un salarié non responsable, 400 si le type, la décision ou
+// le motif sont invalides, 404 si l'offre n'existe pas, 409 si elle n'est plus en
+// attente.
 func (s *Serveur) gererDecisionOffre(w http.ResponseWriter, r *http.Request) {
 	validateurID, peutValider, ok := s.exigerSalarieOuAdmin(w, r)
 	if !ok {
@@ -144,6 +168,9 @@ func (s *Serveur) gererDecisionOffre(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// La condition statut = 'en_attente' empêche de décider deux fois : si
+	// deux validateurs agissent en même temps, le second ne modifie aucune
+	// ligne et reçoit 409.
 	resultat, err := s.db.Exec(`
 		UPDATE `+offre.table+` SET statut = $1, `+offre.validateur+` = $2, motif_refus = $3, updated_at = now()
 		WHERE id = $4 AND statut = 'en_attente'`,

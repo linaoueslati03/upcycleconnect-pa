@@ -1,4 +1,13 @@
 <?php
+/**
+ * Back-office : catalogue des prestations de la plateforme.
+ *
+ * Liste, création, modification (titre, catégorie, tarif, brouillon ou publié), suppression et fiche PDF
+ * d'une prestation.
+ * Accès : administrateur uniquement (admin/inclus/espace.php) ; l'API refuse aussi ces routes aux autres rôles.
+ *
+ * @see js/prestations.js
+ */
 require "inclus/espace.php";
 $titrePage = "nav.prestations";
 ?>
@@ -22,6 +31,7 @@ $titrePage = "nav.prestations";
 
             <p v-if="erreurListe" class="erreur">{{ erreurListe }}</p>
 
+            <!-- Liste des prestations -->
             <div class="mise-en-page-admin">
 
                 <section class="carte">
@@ -51,6 +61,7 @@ $titrePage = "nav.prestations";
                     </table>
                 </section>
 
+                <!-- Fenêtre modale : créer ou modifier une prestation -->
                 <fenetre-modale :ouverte="formulaireOuvert" :titre="formulaire.id ? $t('admin.prestations.modifier') : $t('admin.prestations.nouvelle')" @fermer="formulaireOuvert = false">
 
                     <form @submit.prevent="enregistrer">

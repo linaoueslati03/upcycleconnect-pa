@@ -1,4 +1,13 @@
 <?php
+/**
+ * Back-office : catégories de prestations et catégories de matériaux.
+ *
+ * Ajout, renommage, activation ou désactivation des catégories, et réglage pour chaque matériau du
+ * facteur de CO2 évité (avec sa source), utilisé par les statistiques des professionnels.
+ * Accès : administrateur uniquement (admin/inclus/espace.php) ; l'API refuse aussi ces routes aux autres rôles.
+ *
+ * @see js/categories.js
+ */
 require "inclus/espace.php";
 $titrePage = "nav.categories";
 ?>
@@ -22,6 +31,7 @@ $titrePage = "nav.categories";
             <p class="discret">{{ $t('admin.categories.explication') }}</p>
             <p v-if="erreur" class="erreur">{{ erreur }}</p>
 
+            <!-- Une carte par référentiel : catégories de prestations, puis de matériaux -->
             <section v-for="(groupe, type) in groupes" :key="type" class="carte section-categories">
                 <div class="entete-carte">
                     <h2>{{ $t('admin.categories.' + type) }}</h2>
@@ -53,6 +63,7 @@ $titrePage = "nav.categories";
                 </table>
             </section>
 
+            <!-- Fenêtre modale : renommer une catégorie -->
             <fenetre-modale :ouverte="edition.ouvert" :titre="$t('admin.categories.renommer') + (edition.categorie ? ' · ' + edition.categorie.libelle : '')" @fermer="annulerEdition">
                 <form @submit.prevent="enregistrer(edition.type, edition.categorie, edition.libelle, edition.categorie.actif)">
                     <div class="form-group">
@@ -67,6 +78,7 @@ $titrePage = "nav.categories";
                 </form>
             </fenetre-modale>
 
+            <!-- Fenêtre modale : ajouter une catégorie -->
             <fenetre-modale :ouverte="ajoutOuvert" :titre="$t('admin.categories.ajouter') + ' · ' + $t('admin.categories.' + ajoutType)" @fermer="ajoutOuvert = false">
                 <form @submit.prevent="ajouter(ajoutType)">
                     <div class="form-group">
@@ -82,6 +94,7 @@ $titrePage = "nav.categories";
             </fenetre-modale>
 
             <section class="carte section-categories">
+                <!-- Facteurs de CO2 évité par matériau -->
                 <h2>{{ $t('admin.categories.impact.titre') }}</h2>
                 <p class="discret">{{ $t('admin.categories.impact.explication') }}</p>
                 <table class="tableau">
@@ -104,6 +117,7 @@ $titrePage = "nav.categories";
                 </table>
             </section>
 
+            <!-- Fenêtre modale : facteur de CO2 et sa source -->
             <fenetre-modale :ouverte="impact.ouvert" :titre="$t('admin.categories.impact.titre') + (impact.categorie ? ' · ' + impact.categorie.libelle : '')" @fermer="impact.ouvert = false">
                 <form @submit.prevent="enregistrerImpact">
                     <div class="form-group">

@@ -1,3 +1,5 @@
+-- Migration 032 : projets potentiels, photos des annonces et réservation des dons.
+--
 -- Annonces : projets potentiels, photos et réservation des dons.
 --
 -- Le sujet demande des « filtres de recherche avancés par type, localisation et projet potentiel ».
@@ -31,6 +33,7 @@ CREATE TABLE photos_annonce (
     created_at TIMESTAMP NOT NULL DEFAULT now()
 );
 
+-- Affichage des photos d'une annonce et de la liste des annonces en ligne.
 CREATE INDEX photos_annonce_annonce ON photos_annonce (annonce_id, id);
 CREATE INDEX annonces_en_ligne ON annonces (date_creation DESC) WHERE statut = 'en_ligne';
 

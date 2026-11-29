@@ -1,4 +1,13 @@
 <?php
+/**
+ * Back-office : validation des offres proposées par les salariés.
+ *
+ * Formations, ateliers et événements en attente, filtrables par type, à valider ou à refuser avec un motif.
+ * Accès : administrateur uniquement (admin/inclus/espace.php) ; l'API refuse aussi ces routes aux autres rôles.
+ * Données : GET /api/admin/validations, PUT /api/validations/{type}/{id}.
+ *
+ * @see js/validations.js
+ */
 require "inclus/espace.php";
 $titrePage = "nav.validations";
 ?>
@@ -23,6 +32,7 @@ $titrePage = "nav.validations";
             <p v-if="erreur" class="erreur">{{ erreur }}</p>
             <p v-if="succes" class="succes">{{ succes }}</p>
 
+            <!-- Filtre par type d'offre -->
             <div class="filtres">
                 <button v-for="filtre in filtres" :key="filtre.valeur"
                     class="pill" :class="{ active: filtreType === filtre.valeur }"
@@ -33,6 +43,7 @@ $titrePage = "nav.validations";
 
             <p v-if="offresFiltrees.length === 0">{{ $t('admin.validations.aucune') }}</p>
 
+            <!-- Une fiche par offre en attente -->
             <section v-for="o in offresFiltrees" :key="o.type + o.id" class="carte fiche-validation">
                 <span class="badge-statut" :class="'type-' + o.type">{{ $t('admin.validations.type.' + o.type) }}</span>
                 <h2>{{ o.titre }}</h2>
@@ -54,6 +65,7 @@ $titrePage = "nav.validations";
                 </div>
             </section>
 
+            <!-- Fenêtre modale : motif du refus -->
             <fenetre-modale :ouverte="refus.ouvert" :titre="$t('commun.refuser') + (refus.offre ? ' · ' + refus.offre.titre : '')" @fermer="annulerRefus">
                 <form @submit.prevent="decider(refus.offre, 'refuser')">
                     <div class="form-group">

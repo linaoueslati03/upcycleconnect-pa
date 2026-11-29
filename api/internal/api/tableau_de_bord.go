@@ -9,6 +9,10 @@ import (
 // comparés à la période de même durée juste avant. Les chiffres financiers viennent du même calcul
 // que la page Finances (resumeFinances), l'activité suit les mêmes règles que la page Reporting.
 
+// IndicateursPeriode regroupe les KPI d'une période : revenus, charges et
+// résultat (repris de [Serveur.resumeFinances]), nouveaux acteurs inscrits,
+// acteurs actifs (ayant fait au moins une demande) et nombre d'annonces, de
+// dépôts et d'inscriptions créés.
 type IndicateursPeriode struct {
 	Revenus         float64 `json:"revenus"`
 	Charges         float64 `json:"charges"`
@@ -20,6 +24,8 @@ type IndicateursPeriode struct {
 	Inscriptions    int     `json:"inscriptions"`
 }
 
+// ActiviteMois donne l'activité d'un mois (Mois au format AAAA-MM) pour les
+// graphiques du tableau de bord.
 type ActiviteMois struct {
 	Mois            string `json:"mois"`
 	NouveauxActeurs int    `json:"nouveaux_acteurs"`
@@ -28,6 +34,10 @@ type ActiviteMois struct {
 	Inscriptions    int    `json:"inscriptions"`
 }
 
+// ElementsATraiter compte ce qui attend une action de l'administrateur : offres
+// (formations, ateliers, événements) et annonces en attente de validation,
+// sujets de forum à modérer, signalements à traiter et conteneurs en
+// maintenance.
 type ElementsATraiter struct {
 	OffresAValider        int `json:"offres_a_valider"`
 	AnnoncesAValider      int `json:"annonces_a_valider"`
@@ -36,6 +46,11 @@ type ElementsATraiter struct {
 	ConteneursMaintenance int `json:"conteneurs_maintenance"`
 }
 
+// TableauDeBord est la réponse de GET /api/admin/tableau-de-bord : les KPI de la
+// période demandée (Actuel) et de la période précédente de même durée
+// (Precedent) pour calculer les évolutions, les indicateurs d'abonnement et de
+// publicité, les séries mensuelles qui commencent à DebutSeries et les éléments
+// à traiter. Les dates sont au format AAAA-MM-JJ.
 type TableauDeBord struct {
 	Debut                  string             `json:"debut"`
 	Fin                    string             `json:"fin"`
@@ -53,15 +68,18 @@ type TableauDeBord struct {
 	ATraiter               ElementsATraiter   `json:"a_traiter"`
 }
 
-// Les graphiques mois par mois couvrent au moins les 12 mois qui finissent à la fin de la période,
-// pour garder une tendance lisible même quand on regarde seulement les 30 derniers jours.
+// debutDesSeries renvoie la date de début des graphiques mois par mois : ils couvrent au moins
+// les 12 mois qui finissent à la fin de la période, pour garder une tendance lisible même quand
+// on regarde seulement les 30 derniers jours. Les dates sont comparées comme des chaînes
+// AAAA-MM-JJ, ce qui donne le bon ordre chronologique.
 func debutDesSeries(debut, fin string) string {
 	f, _ := time.Parse(formatDate, fin)
 	douzeMois := time.Date(f.Year(), f.Month()-11, 1, 0, 0, 0, 0, time.UTC).Format(formatDate)
 	return min(debut, douzeMois)
 }
 
-// Période de même durée qui se termine la veille du début.
+// periodePrecedente renvoie le début et la fin de la période de même durée qui se termine la
+// veille du début, pour comparer la période demandée à celle qui la précède.
 func periodePrecedente(debut, fin string) (string, string) {
 	d, _ := time.Parse(formatDate, debut)
 	f, _ := time.Parse(formatDate, fin)
@@ -70,6 +88,10 @@ func periodePrecedente(debut, fin string) (string, string) {
 	return debutPrecedent.Format(formatDate), finPrecedente.Format(formatDate)
 }
 
+// indicateursPeriode calcule les [IndicateursPeriode] entre debut et fin inclus et renvoie aussi
+// le résumé financier complet, dont le tableau de bord reprend d'autres chiffres. La date de fin
+// est incluse grâce à la borne « < fin + 1 jour ». Les acteurs sont les particuliers et les
+// professionnels, comme dans le reporting.
 func (s *Serveur) indicateursPeriode(debut, fin string) (IndicateursPeriode, *ResumeFinances, error) {
 	var ind IndicateursPeriode
 	resume, err := s.resumeFinances(debut, fin)
@@ -100,6 +122,9 @@ func (s *Serveur) indicateursPeriode(debut, fin string) (IndicateursPeriode, *Re
 	return ind, &resume, err
 }
 
+// activiteParMois compte, pour chaque mois entre debut et fin, les nouveaux acteurs, les annonces,
+// les dépôts et les inscriptions. generate_series produit un mois par ligne ; le premier et le
+// dernier mois sont rognés aux bornes de la période (greatest et least).
 func (s *Serveur) activiteParMois(debut, fin string) ([]ActiviteMois, error) {
 	lignes, err := s.db.Query(`
 		WITH m AS (
@@ -131,6 +156,8 @@ func (s *Serveur) activiteParMois(debut, fin string) ([]ActiviteMois, error) {
 	return resultat, lignes.Err()
 }
 
+// elementsATraiter compte, à l'instant présent et sans tenir compte de la période, les éléments
+// qui attendent une action de l'administrateur (voir [ElementsATraiter]).
 func (s *Serveur) elementsATraiter() (ElementsATraiter, error) {
 	var t ElementsATraiter
 	err := s.db.QueryRow(`
@@ -145,6 +172,12 @@ func (s *Serveur) elementsATraiter() (ElementsATraiter, error) {
 	return t, err
 }
 
+// gererTableauDeBordAdmin traite GET /api/admin/tableau-de-bord (administrateur). Les paramètres
+// facultatifs debut et fin (AAAA-MM-JJ) choisissent la période, par défaut les 12 derniers mois ;
+// une date invalide ou un début après la fin donnent 400.
+//
+// Les calculs s'enchaînent tant qu'aucune erreur ne survient ; la première erreur arrête la suite
+// et donne une réponse 500.
 func (s *Serveur) gererTableauDeBordAdmin(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.exigerRole(w, r, roleAdministrateur); !ok {
 		return

@@ -1,4 +1,13 @@
 <?php
+/**
+ * Back-office : modération des forums (sujets à valider, messages signalés).
+ *
+ * Le contenu est partagé avec l'espace salarié : gabarit inclus/moderation-forums.php et script
+ * assets/js/moderation-forums.js.
+ * Accès : administrateur uniquement (admin/inclus/espace.php) ; l'API refuse aussi ces routes aux autres rôles.
+ *
+ * @see ../assets/js/moderation-forums.js
+ */
 require "inclus/espace.php";
 $titrePage = "nav.moderation";
 ?>

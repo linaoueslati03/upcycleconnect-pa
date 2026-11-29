@@ -1,4 +1,17 @@
 <?php
+/**
+ * Back-office : reporting et prédictions.
+ *
+ * Onglets : acteurs (état actuel et évolution sur la période, en graphiques), prestations (inscriptions et
+ * participants par type de prestation) et prédictions (résultat du modèle du module Sciences pour chaque
+ * acteur, avec l'exactitude du modèle et le détail d'une prédiction). L'onglet est repris de l'adresse (?onglet=).
+ * Accès : administrateur uniquement (admin/inclus/espace.php) ; l'API refuse aussi ces routes aux autres rôles.
+ * Données : GET /api/admin/reporting/acteurs, GET /api/admin/reporting/prestations, GET /api/admin/predictions
+ * et GET /api/admin/predictions/{id}.
+ * Scripts : Chart.js (graphiques), js/periode.js puis js/reporting.js.
+ *
+ * @see js/reporting.js
+ */
 require "inclus/espace.php";
 $titrePage = "nav.reporting";
 ?>
@@ -19,6 +32,7 @@ $titrePage = "nav.reporting";
                 <h1>{{ $t('admin.reporting.titre') }}</h1>
             </div>
 
+            <!-- Choix de la période (sauf pour les prédictions) -->
             <form v-if="onglet !== 'predictions'" class="filtres-utilisateurs periode-finances" @submit.prevent="appliquerPeriode">
                 <div class="form-group">
                     <label for="debut">{{ $t('commun.date_debut') }}</label>
@@ -43,6 +57,7 @@ $titrePage = "nav.reporting";
                 </button>
             </div>
 
+            <!-- Onglet : acteurs -->
             <template v-if="onglet === 'acteurs' && acteurs">
                 <div class="grille-finances grille-totaux-reporting">
                     <div v-for="cle in totaux" :key="cle" class="carte">
@@ -76,6 +91,7 @@ $titrePage = "nav.reporting";
                 </div>
             </template>
 
+            <!-- Onglet : prestations -->
             <template v-if="onglet === 'prestations'">
                 <div class="filtres-utilisateurs periode-finances">
                     <div class="form-group">
@@ -157,6 +173,7 @@ $titrePage = "nav.reporting";
                 </template>
             </template>
 
+            <!-- Onglet : prédictions -->
             <template v-if="onglet === 'predictions'">
                 <p class="discret">{{ $t('admin.reporting.predictions.calcul_actuel') }}</p>
 

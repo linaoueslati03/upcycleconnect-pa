@@ -1,3 +1,7 @@
+-- Migration 023 : historique des notifications push (OneSignal) envoyées par l'administration.
+-- Le titre et le message sont stockés en français et en anglais.
+-- cible = 'prediction' vise les acteurs dont la prochaine demande prédite est classe_predite :
+-- la dernière contrainte impose classe_predite pour cette cible et l'interdit pour les autres.
 CREATE TABLE notifications (
     id SERIAL PRIMARY KEY,
     titre_fr VARCHAR(100) NOT NULL,
@@ -17,4 +21,5 @@ CREATE TABLE notifications (
     CHECK ((cible = 'prediction') = (classe_predite IS NOT NULL))
 );
 
+-- Liste des notifications, de la plus récente à la plus ancienne.
 CREATE INDEX notifications_date ON notifications (date_envoi DESC);

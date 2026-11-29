@@ -1,3 +1,10 @@
+<?php /**
+ * Page de connexion (/connexion), publique. Le formulaire envoie l'adresse e-mail et le mot de passe
+ * à POST /api/login ; en cas de succès, le jeton est gardé dans le navigateur et le membre arrive dans
+ * l'espace de son rôle, ou revient sur la page publique d'où il venait (paramètre ?retour=). Un compte qui
+ * doit changer son mot de passe est envoyé sur « Mon compte ». Le choix de la langue utilise GET /api/langues.
+ * Script : assets/js/connexion.js.
+ */ ?>
 <?php require_once __DIR__ . "/inclus/ressource.php"; ?>
 
 <!DOCTYPE html>
@@ -72,6 +79,7 @@
             <h1>{{ $t('connexion.titre') }}</h1>
 
 
+            <!-- Formulaire de connexion -->
             <form @submit.prevent="seConnecter">
 
                 <div class="form-group">
@@ -122,9 +130,13 @@
 
             <p class="mot-de-passe-oublie">
 
-                <a href="mot-de-passe-oublie">
+                <button type="button" class="lien-action" :aria-expanded="aideMotDePasse" @click="aideMotDePasse = !aideMotDePasse">
                     {{ $t('connexion.mot_de_passe_oublie') }}
-                </a>
+                </button>
+            </p>
+            <!-- Pas d'envoi d'e-mail : un administrateur attribue un mot de passe provisoire, à changer à la connexion -->
+            <p v-if="aideMotDePasse" class="aide-mot-de-passe" role="status">
+                {{ $t('connexion.aide_mot_de_passe') }}
 
             </p>
 

@@ -1,4 +1,18 @@
 <?php
+/**
+ * Ateliers animés par le salarié connecté.
+ *
+ * Liste filtrée par statut, création et modification d'un atelier (enregistré en brouillon ou soumis à
+ * validation), suppression. Le bouton « Valider » d'un atelier en attente n'aboutit que pour un salarié
+ * responsable : l'API répond 403 aux autres. L'adresse ateliers?modifier=12 (lien du planning) ouvre
+ * directement le formulaire de modification.
+ *
+ * Rôles autorisés : salarié.
+ * Le contrôle du rôle dans le navigateur vient de espace/inclus/espace.php ; l'API vérifie aussi le rôle.
+ * Données : GET et POST /api/ateliers, PUT et DELETE /api/ateliers/{id}, POST /api/ateliers/{id}/valider.
+ *
+ * @see js/ateliers.js
+ */
 require "inclus/espace.php";
 $titrePage = "salaries.ateliers.titre";
 ?>
@@ -20,6 +34,7 @@ $titrePage = "salaries.ateliers.titre";
                 <button class="btn-primary" @click="ouvrirCreation">+ {{ $t('salaries.ateliers.creer') }}</button>
             </div>
 
+            <!-- Filtre par statut -->
             <div class="filtres">
                 <button v-for="filtre in filtres" :key="filtre.valeur"
                     class="pill" :class="{ active: statutSelectionne === filtre.valeur }"
@@ -31,6 +46,7 @@ $titrePage = "salaries.ateliers.titre";
             <p v-if="erreur" class="erreur">{{ erreur }}</p>
             <p v-if="confirmation" class="succes">{{ $t('salaries.ateliers.enregistre') }}</p>
 
+            <!-- Liste des ateliers -->
             <div class="ateliers">
                 <div v-for="atelier in ateliersFiltres" :key="atelier.id" class="atelier-row">
                     <span class="atelier-titre">{{ atelier.titre }}</span>
@@ -44,6 +60,7 @@ $titrePage = "salaries.ateliers.titre";
                 </div>
             </div>
 
+            <!-- Fenêtre modale : créer ou modifier un atelier -->
             <fenetre-modale :ouverte="formulaireOuvert" :titre="editionId ? $t('salaries.ateliers.modifier') : $t('salaries.ateliers.creer')" @fermer="formulaireOuvert = false">
                 <form @submit.prevent>
 

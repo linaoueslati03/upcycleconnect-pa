@@ -6,17 +6,21 @@ import (
 	"time"
 )
 
-// Page d'accueil publique (front/index.php) : quelques chiffres, les dernières annonces en ligne,
+// Ce fichier fournit les données de la page d'accueil publique (front/index.php) : quelques chiffres, les dernières annonces en ligne,
 // les prochains rendez-vous publiés, les dernières discussions publiques du forum et les derniers projets partagés.
 // Route ouverte à tous : ni e-mail ni identifiant d'utilisateur ; seuls les projets partagés portent le nom public
 // de leur auteur (prénom et initiale), comme dans la galerie /projets.
 
+// Nombre maximal d'éléments affichés dans chaque bloc de la page d'accueil.
 const (
 	nombreAnnoncesAccueil   = 6
 	nombreRendezVousAccueil = 3
 	nombreSujetsAccueil     = 3
 )
 
+// ChiffresAccueil regroupe les compteurs affichés en haut de la page d'accueil : membres
+// actifs (particuliers et professionnels), objets récupérés en conteneur, annonces en ligne
+// et rendez-vous publiés à venir.
 type ChiffresAccueil struct {
 	Membres          int `json:"membres"`
 	ObjetsRecuperes  int `json:"objets_recuperes"`
@@ -24,6 +28,9 @@ type ChiffresAccueil struct {
 	RendezVousAVenir int `json:"rendez_vous_a_venir"`
 }
 
+// AnnonceAccueil est le résumé d'une annonce en ligne affiché sur l'accueil, sans
+// information sur son auteur. Photo est l'identifiant de sa première photo (à charger via
+// GET /api/annonces/photos/{id}), ou null si elle n'en a pas.
 type AnnonceAccueil struct {
 	ID               int       `json:"id"`
 	Titre            string    `json:"titre"`
@@ -36,6 +43,8 @@ type AnnonceAccueil struct {
 	Photo            *int      `json:"photo"`
 }
 
+// RendezVousAccueil est une offre publiée à venir. Type vaut "formation", "atelier"
+// ou "evenement" et indique la table d'origine de l'identifiant.
 type RendezVousAccueil struct {
 	Type      string    `json:"type"`
 	ID        int       `json:"id"`
@@ -44,7 +53,8 @@ type RendezVousAccueil struct {
 	Lieu      *string   `json:"lieu"`
 }
 
-// Discussion publique du forum, sans son auteur
+// SujetAccueil est une discussion publique du forum, présentée sans son auteur.
+// NbReponses ne compte pas le message d'ouverture du sujet.
 type SujetAccueil struct {
 	ID             int       `json:"id"`
 	Titre          string    `json:"titre"`
@@ -53,6 +63,8 @@ type SujetAccueil struct {
 	DernierMessage time.Time `json:"dernier_message"`
 }
 
+// Accueil est la réponse complète de GET /api/accueil. Les listes sont initialisées
+// vides pour être renvoyées en [] (et non null) quand il n'y a rien à afficher.
 type Accueil struct {
 	Chiffres   ChiffresAccueil     `json:"chiffres"`
 	Annonces   []AnnonceAccueil    `json:"annonces"`
@@ -61,6 +73,10 @@ type Accueil struct {
 	Projets    []ResumeProjet      `json:"projets"`
 }
 
+// gererAccueil traite GET /api/accueil, ouverte à tous sans connexion. Elle renvoie
+// un [Accueil] : chiffres clés, dernières annonces en ligne, prochains rendez-vous publiés,
+// dernières discussions publiques du forum et derniers projets partagés. Elle répond 500
+// si l'une des requêtes échoue.
 func (s *Serveur) gererAccueil(w http.ResponseWriter, r *http.Request) {
 	accueil := Accueil{Annonces: make([]AnnonceAccueil, 0), RendezVous: make([]RendezVousAccueil, 0),
 		Sujets: make([]SujetAccueil, 0)}

@@ -856,7 +856,7 @@
                 "stocks": "Real-time view of items available in containers"
             },
             "depuis": "Subscribed since",
-            "echeance": "Next renewal",
+            "echeance": "Valid until",
             "freemium": "You are on the Freemium plan.",
             "mois": "month",
             "montant": "Amount",
@@ -915,6 +915,7 @@
         "tutoriel_explication": "See the presentation of your area's features again."
     },
     "connexion": {
+        "aide_mot_de_passe": "Contact an UpcycleConnect administrator: they will give you a temporary password, which you will have to change the next time you sign in.",
         "creer_compte": "Create an account",
         "espace_indisponible": "Your area is not available yet.",
         "mot_de_passe_oublie": "Forgot your password?",
@@ -930,7 +931,7 @@
     },
     "contrats": {
         "abonnement_freemium": "Freemium plan (free).",
-        "abonnement_premium": "{montant} per month · next renewal on {date}",
+        "abonnement_premium": "{montant} for one month · valid until {date}",
         "campagnes": {
             "aide": "A campaign lasts one month. Budget ranges from €100 to €500 per month.",
             "arretee": "Campaign stopped.",

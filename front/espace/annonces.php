@@ -1,8 +1,19 @@
 <?php
-// Annonces (particuliers et professionnels), présentées comme un site de petites annonces :
-// recherche et filtres (type, matériau, projet potentiel, lieu, prix), grille de cartes avec photo,
-// « Voir plus », fiche détaillée (à droite sur grand écran, en plein écran sinon) avec photos, vendeur et action
-// (acheter une vente, réserver un don). Onglet « Mes objets » : dons réservés ou reçus et objets achetés (avec facture).
+/**
+ * Annonces (particuliers et professionnels), présentées comme un site de petites annonces.
+ *
+ * Recherche et filtres (type, matériau, projet potentiel, lieu, prix), grille de cartes avec photo,
+ * « Voir plus », fiche détaillée (à droite sur grand écran, en plein écran sinon) avec photos, vendeur et action
+ * (acheter une vente, réserver un don). Onglet « Mes objets » : dons réservés ou reçus et objets achetés
+ * (avec facture).
+ * Seul le particulier voit le bouton « Déposer une annonce » (page mes-annonces).
+ *
+ * Rôles autorisés : particulier, professionnel.
+ * Le contrôle du rôle dans le navigateur vient de espace/inclus/espace.php ; l'API vérifie aussi le rôle.
+ * Feuilles de style supplémentaires : projets.css et annonces.css.
+ *
+ * @see js/annonces.js
+ */
 require "inclus/espace.php";
 $titrePage = "nav.annonces";
 $feuillesStyle[] = "../assets/css/projets.css";

@@ -1,4 +1,22 @@
+/**
+ * @file Gestion des langues de l'interface, page admin/langues.php (réservée aux administrateurs) :
+ * ajout d'une langue, import de son fichier de traduction (JSON), activation ou désactivation
+ * et suppression. Vérifie aussi que le fichier de traduction de chaque langue est bien publié.
+ *
+ * Routes API appelées :
+ * - GET /api/admin/langues et POST /api/admin/langues ;
+ * - PUT /api/admin/langues/{id} : libellé et état actif ;
+ * - PUT /api/admin/langues/{id}/traduction : import du fichier JSON de traductions ;
+ * - DELETE /api/admin/langues/{id} : suppression (les utilisateurs de cette langue sont basculés).
+ * Requête HEAD directe sur LOCALES_URL/{code}.json pour savoir si le fichier existe.
+ */
 demarrerApp({
+    /**
+     * État de la page : langues, présence de leur fichier de traduction (code vers booléen),
+     * langue par défaut (non supprimable), formulaire d'ajout, fenêtre de suppression et messages.
+     *
+     * @returns {Object} État réactif initial.
+     */
     data() {
         return {
             langues: [],
@@ -14,11 +32,20 @@ demarrerApp({
         };
     },
 
+    /**
+     * Charge les langues à l'affichage de la page.
+     */
     mounted() {
         this.chargerLangues();
     },
 
     methods: {
+        /**
+         * Recharge la liste des langues puis vérifie leurs fichiers de traduction.
+         *
+         * @async
+         * @returns {Promise<void>}
+         */
         async chargerLangues() {
             const reponse = await appelerApi("/admin/langues");
             if (!reponse.ok) {
@@ -29,6 +56,13 @@ demarrerApp({
             this.verifierFichiers();
         },
 
+        /**
+         * Vérifie, langue par langue, que le fichier de traduction est accessible (requête HEAD
+         * sans cache), pour signaler une langue déclarée mais encore sans traductions.
+         *
+         * @async
+         * @returns {Promise<void>}
+         */
         async verifierFichiers() {
             for (const langue of this.langues) {
                 try {
@@ -40,12 +74,21 @@ demarrerApp({
             }
         },
 
+        /**
+         * Ouvre la fenêtre d'ajout d'une langue avec un formulaire vide.
+         */
         ouvrirAjout() {
             this.formulaire = { code: "", libelle: "" };
             this.erreurFormulaire = "";
             this.ajoutOuvert = true;
         },
 
+        /**
+         * Crée la langue saisie (code et libellé), puis recharge la liste.
+         *
+         * @async
+         * @returns {Promise<void>}
+         */
         async ajouter() {
             this.erreurFormulaire = "";
             const reponse = await appelerApi("/admin/langues", {
@@ -60,6 +103,15 @@ demarrerApp({
             this.chargerLangues();
         },
 
+        /**
+         * Envoie le fichier JSON choisi comme traductions d'une langue. Le champ fichier est vidé
+         * aussitôt pour pouvoir réimporter le même fichier. Affiche le nombre de textes importés.
+         *
+         * @async
+         * @param {Object} langue - Langue concernée.
+         * @param {Event} evenement - Événement change du champ fichier.
+         * @returns {Promise<void>}
+         */
         async importer(langue, evenement) {
             this.erreur = "";
             this.succes = "";
@@ -82,11 +134,24 @@ demarrerApp({
             this.verifierFichiers();
         },
 
+        /**
+         * Ouvre la fenêtre de confirmation de suppression d'une langue.
+         *
+         * @param {Object} langue - Langue à supprimer.
+         */
         demanderSuppression(langue) {
             this.erreurSuppression = "";
             this.suppression = { ouverte: true, langue, enCours: false };
         },
 
+        /**
+         * Supprime la langue confirmée. L'API bascule ses utilisateurs vers une autre langue
+         * et renvoie leur nombre. Les traductions en cache sont oubliées ; si l'administrateur
+         * utilisait cette langue, l'interface repasse sur la langue par défaut (rechargement de la page).
+         *
+         * @async
+         * @returns {Promise<void>}
+         */
         async supprimer() {
             const langue = this.suppression.langue;
             this.erreurSuppression = "";
@@ -115,6 +180,13 @@ demarrerApp({
             }
         },
 
+        /**
+         * Active ou désactive une langue (son libellé est renvoyé tel quel).
+         *
+         * @async
+         * @param {Object} langue - Langue concernée.
+         * @returns {Promise<void>}
+         */
         async basculer(langue) {
             this.erreur = "";
             const reponse = await appelerApi(`/admin/langues/${langue.id}`, {

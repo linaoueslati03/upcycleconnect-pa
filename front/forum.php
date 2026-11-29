@@ -1,3 +1,11 @@
+<?php /**
+ * Forum public, sur le modèle d'un forum classique : index des catégories, tableau des sujets d'une catégorie,
+ * messages d'un sujet avec la carte de leur auteur. Tout le monde lit les sujets publics, seuls les inscrits
+ * connectés écrivent. Même page pour les visiteurs et les membres (l'entrée « Forums » des espaces y mène).
+ * Scripts : assets/js/vitrine.js (connexion, langue) et assets/js/forum.js (routes /api/forums/...). Les règles
+ * de visibilité (sujets réservés aux membres, sujets en attente) sont appliquées par l'API. Le bandeau commun
+ * est inclus/bandeau-public.php, paramétré par $pagePublique, $titrePublic et $sousTitrePublic.
+ */ ?>
 <?php require_once __DIR__ . "/inclus/ressource.php"; ?>
 <!DOCTYPE html>
 <html lang="fr">
@@ -22,9 +30,6 @@
     <script src="<?= ressource("assets/js/fenetre-modale.js") ?>"></script>
 </head>
 
-<!-- Forum public, sur le modèle d'un forum classique : index des catégories, tableau des sujets d'une catégorie,
-     messages d'un sujet avec la carte de leur auteur. Tout le monde lit les sujets publics, seuls les inscrits
-     connectés écrivent. Même page pour les visiteurs et les membres (l'entrée « Forums » des espaces y mène). -->
 <body class="page-accueil page-publique page-forum">
 
     <div id="app">
@@ -273,6 +278,7 @@
             </div>
         </footer>
 
+        <!-- Fenêtre modale : nouveau sujet (catégorie, titre, message, visibilité) -->
         <fenetre-modale :ouverte="nouveauSujetOuvert" :titre="$t('forums.nouveau')" @fermer="nouveauSujetOuvert = false">
             <form @submit.prevent="creerSujet">
                 <div class="form-group">
@@ -309,6 +315,7 @@
             </form>
         </fenetre-modale>
 
+        <!-- Fenêtre modale : signalement d'un message à la modération -->
         <fenetre-modale :ouverte="signalementOuvert" :titre="$t('forums.signaler')" @fermer="signalementOuvert = false">
             <form @submit.prevent="signaler">
                 <div class="form-group">

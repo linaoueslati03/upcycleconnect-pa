@@ -1,3 +1,6 @@
+-- Migration 005 : conseils d'upcycling rédigés par les salariés.
+--
+-- Conseil publié ou en brouillon, rattaché à son auteur.
 CREATE TABLE conseils (
     id SERIAL PRIMARY KEY,
     titre VARCHAR(150) NOT NULL,
@@ -9,6 +12,7 @@ CREATE TABLE conseils (
     updated_at TIMESTAMP DEFAULT now()
 );
 
+-- Versions précédentes du contenu d'un conseil, pour garder l'historique des modifications.
 CREATE TABLE conseils_historique (
     id SERIAL PRIMARY KEY,
     conseil_id INT NOT NULL REFERENCES conseils(id) ON DELETE CASCADE,

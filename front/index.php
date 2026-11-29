@@ -1,3 +1,10 @@
+<?php /**
+ * Page d'accueil publique (/), ouverte à tous, visiteurs comme membres connectés.
+ * Présente le concept et affiche les données de GET /api/accueil : chiffres clés, dernières annonces,
+ * prochains rendez-vous, dernières discussions publiques du forum et derniers projets partagés.
+ * Scripts : assets/js/vitrine.js (connexion, choix de la langue) et assets/js/accueil.js (données de la page).
+ * Le PHP ne sert qu'à ajouter la version des fichiers CSS/JS (fonction ressource(), inclus/ressource.php).
+ */ ?>
 <?php require_once __DIR__ . "/inclus/ressource.php"; ?>
 <!DOCTYPE html>
 <html lang="fr">

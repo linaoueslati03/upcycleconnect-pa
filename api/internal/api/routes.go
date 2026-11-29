@@ -1,10 +1,24 @@
+// Package api contient le serveur HTTP d'UpcycleConnect : les routes de l'API REST
+// et les fonctions qui les traitent, regroupées par fonctionnalité (un fichier par domaine :
+// annonces, forums, projets, commandes…).
+//
+// Toutes les routes répondent en JSON, sauf les photos et les documents PDF.
+// Les droits ne sont pas vérifiés au niveau des routes : chaque fonction contrôle
+// elle-même le jeton de connexion et le rôle de l'utilisateur au début de son traitement.
 package api
 
 import "net/http"
 
+// Routes renvoie l'aiguilleur de l'API : chaque route associe une méthode HTTP
+// et un chemin à la méthode du [Serveur] qui la traite.
+//
+// Les paramètres entre accolades ({id}, {type}…) se lisent avec [http.Request.PathValue].
+// Quand deux routes peuvent correspondre au même chemin, la plus précise l'emporte,
+// quel que soit l'ordre de déclaration.
 func (s *Serveur) Routes() http.Handler {
 	mux := http.NewServeMux()
 
+	// Santé, accueil public, inscription, connexion et compte de l'utilisateur connecté
 	mux.HandleFunc("GET /api/sante", s.gererSante)
 	mux.HandleFunc("GET /api/accueil", s.gererAccueil)
 	mux.HandleFunc("POST /api/comptes", s.gererCreationCompte)
@@ -35,6 +49,7 @@ func (s *Serveur) Routes() http.Handler {
 	mux.HandleFunc("DELETE /api/pro/alertes/{id}", s.gererSuppressionAlerte)
 	mux.HandleFunc("GET /api/pro/depots/code-barre/{code}", s.gererRechercheCodeBarre)
 
+	// Annonces (dons et ventes), photos, réservation des dons et modération
 	mux.HandleFunc("GET /api/annonces", s.gererListeAnnonces)
 	mux.HandleFunc("GET /api/annonces/{id}", s.gererDetailAnnonce)
 	mux.HandleFunc("GET /api/annonces/photos/{id}", s.gererPhotoAnnonce)
@@ -49,12 +64,14 @@ func (s *Serveur) Routes() http.Handler {
 	mux.HandleFunc("POST /api/annonces/{id}/valider", s.gererValidationAnnonce)
 	mux.HandleFunc("POST /api/annonces/{id}/refuser", s.gererRefusAnnonce)
 
+	// Dépôts d'objets en conteneur
 	mux.HandleFunc("POST /api/depots", s.gererCreationDepot)
 	mux.HandleFunc("GET /api/moi/depots", s.gererMesDepots)
 	mux.HandleFunc("GET /api/depots", s.gererListeDepots)
 	mux.HandleFunc("GET /api/depots/{id}", s.gererDetailDepot)
 	mux.HandleFunc("PUT /api/depots/{id}/statut", s.gererChangementStatutDepot)
 
+	// Référentiels : catégories, conteneurs et langues
 	mux.HandleFunc("GET /api/categories", s.gererListeCategories)
 	mux.HandleFunc("GET /api/admin/categories/prestations", s.gererListeCategoriesPrestations)
 	mux.HandleFunc("POST /api/admin/categories/prestations", s.gererCreationCategoriePrestation)
@@ -74,23 +91,28 @@ func (s *Serveur) Routes() http.Handler {
 	mux.HandleFunc("PUT /api/admin/langues/{id}/traduction", s.gererImportTraduction)
 	mux.HandleFunc("DELETE /api/admin/langues/{id}", s.gererSuppressionLangue)
 
+	// Conseils
 	mux.HandleFunc("GET /api/conseils", s.gererListeConseils)
 	mux.HandleFunc("GET /api/conseils/{id}", s.gererDetailConseil)
 	mux.HandleFunc("POST /api/conseils", s.gererCreationConseil)
 	mux.HandleFunc("PUT /api/conseils/{id}", s.gererModificationConseil)
 
+	// Catalogue, inscriptions et paiement (commandes et webhook Stripe)
 	mux.HandleFunc("GET /api/catalogue", s.gererCatalogue)
 	mux.HandleFunc("POST /api/inscriptions", s.gererCreationInscription)
 	mux.HandleFunc("POST /api/commandes", s.gererCreationCommande)
 	mux.HandleFunc("GET /api/commandes/{id}", s.gererDetailCommande)
+	mux.HandleFunc("POST /api/commandes/{id}/payer", s.gererReprisePaiement)
 	mux.HandleFunc("POST /api/commandes/{id}/annuler", s.gererAnnulationCommande)
 	mux.HandleFunc("POST /api/stripe/webhook", s.gererWebhookStripe)
 
+	// Score et planning de l'utilisateur
 	mux.HandleFunc("GET /api/moi/score", s.gererMonScore)
 	mux.HandleFunc("GET /api/moi/score/historique", s.gererMonScoreHistorique)
 	mux.HandleFunc("GET /api/score/bareme", s.gererBaremeScore)
 	mux.HandleFunc("GET /api/moi/planning", s.gererMonPlanning)
 
+	// Projets d'upcycling
 	mux.HandleFunc("GET /api/projets", s.gererGalerieProjets)
 	mux.HandleFunc("POST /api/projets", s.gererCreationProjet)
 	mux.HandleFunc("GET /api/projets/photos/{id}", s.gererPhotoProjet)
@@ -101,6 +123,7 @@ func (s *Serveur) Routes() http.Handler {
 	mux.HandleFunc("POST /api/projets/{id}/etapes", s.gererCreationEtape)
 	mux.HandleFunc("DELETE /api/projets/{id}/etapes/{etape}", s.gererSuppressionEtape)
 
+	// Forum et modération
 	mux.HandleFunc("GET /api/forums/categories", s.gererIndexForum)
 	mux.HandleFunc("GET /api/forums/sujets", s.gererListeSujetsForum)
 	mux.HandleFunc("POST /api/forums/sujets", s.gererCreationSujetForum)
@@ -114,6 +137,7 @@ func (s *Serveur) Routes() http.Handler {
 	mux.HandleFunc("PUT /api/moderation/signalements/{id}", s.gererDecisionSignalement)
 	mux.HandleFunc("GET /api/moderation/sujets", s.gererListeSujetsModeration)
 
+	// Gestion des utilisateurs (administration)
 	mux.HandleFunc("GET /api/utilisateurs", s.gererListeUtilisateurs)
 	mux.HandleFunc("POST /api/utilisateurs", s.gererCreationUtilisateur)
 	mux.HandleFunc("GET /api/utilisateurs/{id}", s.gererDetailUtilisateur)
@@ -123,6 +147,7 @@ func (s *Serveur) Routes() http.Handler {
 	mux.HandleFunc("PUT /api/utilisateurs/{id}/responsable", s.gererChangementResponsable)
 	mux.HandleFunc("PUT /api/utilisateurs/{id}/mot-de-passe", s.gererReinitialisationMotDePasse)
 
+	// Offres : prestations, événements et ateliers
 	mux.HandleFunc("GET /api/prestations", s.gererListePrestations)
 	mux.HandleFunc("POST /api/prestations", s.gererCreationPrestation)
 	mux.HandleFunc("PUT /api/prestations/{id}", s.gererModificationPrestation)
@@ -143,6 +168,7 @@ func (s *Serveur) Routes() http.Handler {
 	mux.HandleFunc("DELETE /api/ateliers/{id}", s.gererSuppressionAtelier)
 	mux.HandleFunc("POST /api/ateliers/{id}/valider", s.gererValidationAtelier)
 
+	// Validation des offres et plannings des salariés
 	mux.HandleFunc("GET /api/admin/validations", s.gererListeValidations)
 	mux.HandleFunc("PUT /api/validations/{type}/{id}", s.gererDecisionOffre)
 
@@ -150,6 +176,7 @@ func (s *Serveur) Routes() http.Handler {
 	mux.HandleFunc("GET /api/admin/plannings", s.gererPlanningsAdmin)
 	mux.HandleFunc("GET /api/salaries/conseils", s.gererMesConseils)
 
+	// Pilotage : tableau de bord, finances, reporting et prédictions
 	mux.HandleFunc("GET /api/admin/tableau-de-bord", s.gererTableauDeBordAdmin)
 	mux.HandleFunc("GET /api/admin/finances/resume", s.gererResumeFinances)
 	mux.HandleFunc("GET /api/admin/finances/paiements", s.gererListePaiements)
@@ -166,6 +193,7 @@ func (s *Serveur) Routes() http.Handler {
 	mux.HandleFunc("GET /api/admin/predictions", s.gererListePredictions)
 	mux.HandleFunc("GET /api/admin/predictions/{id}", s.gererPredictionActeur)
 
+	// Documents PDF
 	mux.HandleFunc("POST /api/documents/offres/{type}/{id}", s.gererCreationFicheOffrePDF)
 	mux.HandleFunc("POST /api/inscriptions/{id}/attestation", s.gererCreationAttestationPDF)
 	mux.HandleFunc("POST /api/admin/documents", s.gererCreationDocumentAdministratif)
@@ -175,6 +203,8 @@ func (s *Serveur) Routes() http.Handler {
 
 	mux.HandleFunc("GET /api/moi/documents", s.gererMesDocuments)
 	mux.HandleFunc("GET /api/documents/{id}/pdf", s.gererTelechargementDocument)
+
+	// Formations
 	mux.HandleFunc("GET /api/formations", s.gererListeFormations)
 	mux.HandleFunc("GET /api/formations/{id}", s.gererDetailFormation)
 	mux.HandleFunc("POST /api/formations", s.gererCreationFormation)
@@ -182,6 +212,7 @@ func (s *Serveur) Routes() http.Handler {
 	mux.HandleFunc("DELETE /api/formations/{id}", s.gererSuppressionFormation)
 	mux.HandleFunc("POST /api/formations/{id}/valider", s.gererValidationFormation)
 
+	// Notifications
 	mux.HandleFunc("POST /api/notifications", s.gererEnvoiNotification)
 	mux.HandleFunc("GET /api/admin/notifications", s.gererHistoriqueNotifications)
 	mux.HandleFunc("POST /api/admin/notifications", s.gererEnvoiNotificationAdmin)

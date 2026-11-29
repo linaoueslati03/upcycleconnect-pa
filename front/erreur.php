@@ -1,10 +1,20 @@
 <?php
-// Page d'erreur commune (403, 404, 500, 503…), même charte que la page de connexion.
-// Appelée par Apache (ErrorDocument dans .htaccess), par front/routeur.php (php -S),
-// par inclus/erreurs.php (erreur PHP) et par api.js (page d'un autre rôle → 403).
-// Volontairement autonome : ni Vue ni API, pour s'afficher même quand le reste ne marche pas.
-// Les chemins sont absolus : la page peut être servie à n'importe quelle adresse (/espace/inclus/…).
+/**
+ * Page d'erreur commune (400, 403, 404, 500, 503…), même charte que la page de connexion.
+ *
+ * Appelée par Apache (ErrorDocument dans .htaccess), par front/routeur.php (php -S),
+ * par inclus/erreurs.php (erreur PHP) et par api.js (page d'un autre rôle → 403).
+ * Volontairement autonome : ni Vue ni API, pour s'afficher même quand le reste ne marche pas.
+ * Les chemins sont absolus : la page peut être servie à n'importe quelle adresse (/espace/inclus/…).
+ *
+ * Accessible à tous, sans connexion. Le code affiché vient de la variable $codeErreur quand une autre page
+ * PHP inclut celle-ci, sinon du paramètre ?code= de l'adresse, sinon 404 ; un code hors de 400-599 devient 404.
+ * Les textes sont en français dans le HTML, puis traduits par le script si une autre langue est choisie.
+ *
+ * @see assets/js/erreur.js
+ */
 
+// Titre et message affichés pour chaque code connu (les autres codes reçoivent un texte générique)
 $erreurs = [
     400 => ["Requête invalide", "L'adresse demandée n'est pas valide."],
     403 => ["Accès refusé", "Cette page n'est pas accessible avec ton compte."],
@@ -26,6 +36,8 @@ if (!headers_sent()) {
     header("Cache-Control: no-store");
 }
 
+// Chemin absolu suivi de la date de modification du fichier (?v=…) pour contourner le cache du navigateur ;
+// remplace ressource(), qui calcule des chemins relatifs à la page appelée.
 $version = fn(string $chemin) => $chemin . "?v=" . @filemtime(__DIR__ . $chemin);
 ?>
 <!DOCTYPE html>

@@ -1,4 +1,19 @@
 <?php
+/**
+ * Statistiques et impact du professionnel.
+ *
+ * Compte freemium : présentation de l'offre premium avec le bouton d'abonnement. Compte premium : indicateurs
+ * (objets récupérés, poids réemployé, CO2 évité estimé, campagnes actives), stocks disponibles par site,
+ * graphiques, méthode de calcul du CO2 (facteur sourcé par matériau) et alertes de collecte.
+ * Le verrou premium est appliqué par l'API, pas seulement par la page.
+ *
+ * Rôles autorisés : professionnel.
+ * Le contrôle du rôle dans le navigateur vient de espace/inclus/espace.php ; l'API vérifie aussi le rôle.
+ * Données : GET /api/pro/statistiques, GET /api/pro/abonnement, GET /api/categories, GET /api/conteneurs,
+ * GET, POST et DELETE /api/pro/alertes. Graphiques : Chart.js.
+ *
+ * @see js/statistiques.js
+ */
 require "inclus/espace.php";
 $titrePage = "nav.statistiques";
 ?>
@@ -33,6 +48,7 @@ $titrePage = "nav.statistiques";
                 </button>
             </section>
 
+            <!-- Premium : indicateurs, stocks, graphiques, méthode et alertes -->
             <template v-if="stats">
                 <div class="grille-finances grille-kpi">
                     <div class="carte carte-kpi carte-kpi-disponibles">
@@ -161,6 +177,7 @@ $titrePage = "nav.statistiques";
                 </section>
             </template>
 
+            <!-- Fenêtre modale : nouvelle alerte de collecte -->
             <fenetre-modale :ouverte="alerteOuverte" :titre="$t('statistiques.alertes.nouvelle')" @fermer="alerteOuverte = false">
                 <form @submit.prevent="enregistrerAlerte">
                     <p class="discret">{{ $t('statistiques.alertes.aide') }}</p>

@@ -1,4 +1,16 @@
 <?php
+/**
+ * Contrats et facturation du professionnel.
+ *
+ * Abonnement (freemium ou premium), campagnes publicitaires (mise en avant d'un projet public ou d'une annonce
+ * en ligne : lancement payant, arrêt), factures et contrats archivés, historique des paiements et catalogue des
+ * prestations de la plateforme.
+ *
+ * Rôles autorisés : professionnel.
+ * Le contrôle du rôle dans le navigateur vient de espace/inclus/espace.php ; l'API vérifie aussi le rôle.
+ *
+ * @see js/contrats.js
+ */
 require "inclus/espace.php";
 $titrePage = "nav.contrats";
 ?>

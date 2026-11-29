@@ -1,4 +1,16 @@
 <?php
+/**
+ * Back-office : gestion des utilisateurs.
+ *
+ * Recherche filtrée par rôle et statut, création et modification d'un compte, suspension ou réactivation,
+ * réinitialisation du mot de passe (le mot de passe temporaire est affiché une seule fois), case « responsable »
+ * pour les salariés, et résultat du modèle de prédiction dans la fiche d'un acteur.
+ * Accès : administrateur uniquement (admin/inclus/espace.php) ; l'API refuse aussi ces routes aux autres rôles.
+ * Données : GET, POST, PUT et DELETE /api/utilisateurs…, PUT /api/utilisateurs/{id}/statut|mot-de-passe|responsable,
+ * GET /api/admin/predictions/{id}.
+ *
+ * @see js/utilisateurs.js
+ */
 require "inclus/espace.php";
 $titrePage = "nav.utilisateurs";
 ?>
@@ -20,6 +32,7 @@ $titrePage = "nav.utilisateurs";
                 <button class="btn-primary" @click="ouvrirNouveau">+ {{ $t('admin.utilisateurs.nouveau') }}</button>
             </div>
 
+            <!-- Recherche et filtres -->
             <form class="filtres-utilisateurs" @submit.prevent="rechercher">
                 <input type="search" v-model="filtres.recherche" :placeholder="$t('admin.utilisateurs.rechercher')"
                     :aria-label="$t('admin.utilisateurs.rechercher')">
@@ -36,6 +49,7 @@ $titrePage = "nav.utilisateurs";
 
             <p v-if="erreurListe" class="erreur">{{ erreurListe }}</p>
 
+            <!-- Mot de passe temporaire, affiché une seule fois -->
             <div v-if="motDePasseTemporaire" class="carte mot-de-passe-temporaire">
                 <p>{{ $t('admin.utilisateurs.mot_de_passe_temporaire', { personne: motDePasseTemporaire.personne }) }}</p>
                 <p><code>{{ motDePasseTemporaire.valeur }}</code></p>
@@ -43,6 +57,7 @@ $titrePage = "nav.utilisateurs";
                 <button class="lien-action" @click="motDePasseTemporaire = null">{{ $t('admin.utilisateurs.fermer') }}</button>
             </div>
 
+            <!-- Liste paginée des utilisateurs -->
             <div class="mise-en-page-admin">
 
                 <section class="carte">
@@ -92,6 +107,7 @@ $titrePage = "nav.utilisateurs";
                     </div>
                 </section>
 
+                <!-- Fenêtre modale : créer ou modifier un utilisateur -->
                 <fenetre-modale :ouverte="formulaireOuvert" :titre="formulaire.id ? $t('admin.utilisateurs.modifier') : $t('admin.utilisateurs.nouveau')" @fermer="formulaireOuvert = false">
 
                     <div v-if="prediction" class="bloc-prediction">

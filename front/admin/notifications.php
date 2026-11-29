@@ -1,4 +1,16 @@
 <?php
+/**
+ * Back-office : envoi de notifications aux utilisateurs.
+ *
+ * Formulaire d'envoi (cible : tous, particuliers, professionnels, un utilisateur recherché par son nom, ou
+ * les acteurs d'une classe prédite par le module de prédiction), avec un titre et un message en français
+ * et, si besoin, en anglais (sinon repris du français). Un aperçu du nombre de destinataires est affiché
+ * avant l'envoi. Historique paginé des envois.
+ * Accès : administrateur uniquement (admin/inclus/espace.php) ; l'API refuse aussi ces routes aux autres rôles.
+ * Données : GET et POST /api/admin/notifications, GET /api/admin/notifications/destinataires, GET /api/utilisateurs.
+ *
+ * @see js/notifications.js
+ */
 require "inclus/espace.php";
 $titrePage = "nav.notifications";
 ?>
@@ -22,6 +34,7 @@ $titrePage = "nav.notifications";
             <p class="discret">{{ $t('admin.notifications.introduction') }}</p>
             <p v-if="resultat && !formulaireOuvert" :class="resultat.statut === 'envoyee' ? 'succes' : 'erreur'">{{ messageResultat }}</p>
 
+            <!-- Fenêtre modale : nouvelle notification -->
             <fenetre-modale :ouverte="formulaireOuvert" :titre="$t('admin.notifications.nouvelle')" @fermer="formulaireOuvert = false" large>
                 <form class="formulaire-notification" @submit.prevent="envoyer">
                     <div class="form-group">
@@ -100,6 +113,7 @@ $titrePage = "nav.notifications";
                 </form>
             </fenetre-modale>
 
+            <!-- Historique des envois -->
             <section class="carte section-categories">
                 <h2>{{ $t('admin.notifications.historique') }}</h2>
                 <p v-if="historique.notifications.length === 0">{{ $t('admin.notifications.aucune') }}</p>

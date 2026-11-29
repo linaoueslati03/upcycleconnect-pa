@@ -1,3 +1,5 @@
+-- Migration 029 : forum public.
+--
 -- Forum public : tout le monde peut lire les sujets publics, seuls les inscrits connectés peuvent écrire.
 -- Chaque sujet est « public » (lisible aussi par les visiteurs) ou « membres » (réservé aux inscrits connectés),
 -- au choix de son auteur.

@@ -15,10 +15,16 @@ import (
 	"github.com/lib/pq"
 )
 
+// langueParDefaut est la langue de référence du site : elle ne peut être ni désactivée ni
+// supprimée, et son fichier fr.json sert de modèle pour vérifier les traductions importées.
 const langueParDefaut = "fr"
 
+// formatCodeLangue accepte un code de deux lettres minuscules, éventuellement suivi d'une variante
+// régionale (par exemple es ou pt-br).
 var formatCodeLangue = regexp.MustCompile(`^[a-z]{2}(-[a-z]{2})?$`)
 
+// LangueAdmin est une langue telle qu'affichée dans le back-office, avec le nombre d'utilisateurs
+// qui l'ont choisie.
 type LangueAdmin struct {
 	ID             int    `json:"id"`
 	Code           string `json:"code"`
@@ -27,12 +33,16 @@ type LangueAdmin struct {
 	NbUtilisateurs int    `json:"nb_utilisateurs"`
 }
 
+// LangueEntree est le corps JSON de la création et de la modification d'une langue. Actif est un
+// pointeur pour distinguer un champ absent d'un champ à false.
 type LangueEntree struct {
 	Code    string `json:"code"`
 	Libelle string `json:"libelle"`
 	Actif   *bool  `json:"actif"`
 }
 
+// gererListeLanguesAdmin traite GET /api/admin/langues, réservé aux administrateurs : toutes
+// les langues, actives ou non, triées par nom.
 func (s *Serveur) gererListeLanguesAdmin(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.exigerRole(w, r, roleAdministrateur); !ok {
 		return
@@ -63,6 +73,11 @@ func (s *Serveur) gererListeLanguesAdmin(w http.ResponseWriter, r *http.Request)
 	envoyerJSON(w, http.StatusOK, langues)
 }
 
+// gererCreationLangue traite POST /api/admin/langues, réservé aux administrateurs.
+//
+// La langue est créée désactivée, le temps d'importer son fichier de traduction. Il renvoie 400
+// si le code ou le nom est invalide, 409 si le code existe déjà (violation d'unicité 23505
+// de PostgreSQL), et 201 avec la langue créée.
 func (s *Serveur) gererCreationLangue(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.exigerRole(w, r, roleAdministrateur); !ok {
 		return
@@ -102,6 +117,10 @@ func (s *Serveur) gererCreationLangue(w http.ResponseWriter, r *http.Request) {
 	envoyerJSON(w, http.StatusCreated, l)
 }
 
+// gererModificationLangue traite PUT /api/admin/langues/{id}, réservé aux administrateurs :
+// il change le nom et l'état actif d'une langue (le code n'est pas modifiable). Le nom et actif
+// sont obligatoires ; la langue par défaut ne peut pas être désactivée (400) ; 404 si la langue
+// n'existe pas.
 func (s *Serveur) gererModificationLangue(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.exigerRole(w, r, roleAdministrateur); !ok {
 		return
@@ -150,8 +169,12 @@ func (s *Serveur) gererModificationLangue(w http.ResponseWriter, r *http.Request
 	envoyerJSON(w, http.StatusOK, l)
 }
 
+// gererSuppressionLangue traite DELETE /api/admin/langues/{id}, réservé aux administrateurs.
+//
 // Suppression complète d'une langue : les utilisateurs qui l'avaient choisie repassent sur la langue
-// par défaut, la ligne est supprimée, puis le fichier de traduction est effacé du dossier des traductions.
+// par défaut et la ligne est supprimée (dans une même transaction), puis le fichier de traduction
+// est effacé du dossier des traductions. La langue par défaut ne peut pas être supprimée (400).
+// La réponse indique le nombre d'utilisateurs basculés et si le fichier a bien été effacé.
 func (s *Serveur) gererSuppressionLangue(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.exigerRole(w, r, roleAdministrateur); !ok {
 		return
@@ -217,10 +240,14 @@ func (s *Serveur) gererSuppressionLangue(w http.ResponseWriter, r *http.Request)
 	})
 }
 
+// LanguePrefereeEntree est le corps JSON de PUT /api/moi/langue.
 type LanguePrefereeEntree struct {
 	Code string `json:"code"`
 }
 
+// gererChangementLanguePreferee traite PUT /api/moi/langue : tout utilisateur connecté choisit
+// sa langue, même avant le changement obligatoire de son mot de passe. Seule une langue active
+// est acceptée (400 sinon).
 func (s *Serveur) gererChangementLanguePreferee(w http.ResponseWriter, r *http.Request) {
 	utilisateurID, err := s.utilisateurConnecte(r)
 	if err != nil {
@@ -252,8 +279,12 @@ func (s *Serveur) gererChangementLanguePreferee(w http.ResponseWriter, r *http.R
 	envoyerJSON(w, http.StatusOK, map[string]string{"langue": entree.Code})
 }
 
+// tailleMaximaleTraduction limite la taille d'un fichier de traduction importé (1 Mio).
 const tailleMaximaleTraduction = 1 << 20
 
+// dossierTraductions renvoie le dossier des fichiers de traduction lus par le front : la variable
+// d'environnement DOSSIER_TRADUCTIONS si elle est définie, sinon ../front/assets/locales,
+// relatif au dossier depuis lequel l'API est lancée.
 func dossierTraductions() string {
 	if dossier := os.Getenv("DOSSIER_TRADUCTIONS"); dossier != "" {
 		return dossier
@@ -261,6 +292,9 @@ func dossierTraductions() string {
 	return filepath.Join("..", "front", "assets", "locales")
 }
 
+// listerCles ajoute à cles toutes les clés d'un fichier de traduction, aplaties avec des points
+// (par exemple accueil.titre). Il renvoie false si une valeur n'est ni un objet ni un texte
+// (tableau, nombre…), ce qui rend le fichier invalide.
 func listerCles(prefixe string, valeur any, cles map[string]bool) bool {
 	switch contenu := valeur.(type) {
 	case map[string]any:
@@ -278,6 +312,7 @@ func listerCles(prefixe string, valeur any, cles map[string]bool) bool {
 	}
 }
 
+// lireClesFichier lit un fichier de traduction JSON et renvoie l'ensemble de ses clés aplaties.
 func lireClesFichier(chemin string) (map[string]bool, error) {
 	contenu, err := os.ReadFile(chemin)
 	if err != nil {
@@ -292,6 +327,14 @@ func lireClesFichier(chemin string) (map[string]bool, error) {
 	return cles, nil
 }
 
+// gererImportTraduction traite PUT /api/admin/langues/{id}/traduction, réservé aux administrateurs :
+// le corps de la requête est le fichier JSON de traduction de la langue.
+//
+// Le fichier français de référence ne peut pas être remplacé ainsi. Toutes les clés de fr.json
+// doivent être présentes et chaque valeur doit être un texte ; sinon la réponse est 400 avec
+// quelques clés manquantes en exemple. Le fichier est écrit dans un fichier temporaire puis renommé,
+// pour que le front ne lise jamais un fichier à moitié écrit. Importer un fichier n'active pas
+// la langue.
 func (s *Serveur) gererImportTraduction(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.exigerRole(w, r, roleAdministrateur); !ok {
 		return

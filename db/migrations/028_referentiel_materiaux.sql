@@ -1,3 +1,5 @@
+-- Migration 028 : référentiel des matériaux.
+--
 -- Les matériaux font partie du référentiel de l'application (dépôts, annonces, facteurs CO2).
 -- Jusqu'ici ils n'étaient créés que par les données de test : sur une base neuve (installation,
 -- base vide), la migration 027 ne trouvait aucun matériau à qui donner son facteur.
@@ -6,6 +8,7 @@ INSERT INTO categories_materiaux (code, libelle) VALUES
     ('bois', 'Bois'), ('metal', 'Métal'), ('textile', 'Textile'), ('verre', 'Verre'), ('plastique', 'Plastique')
 ON CONFLICT (code) DO NOTHING;
 
+-- Facteurs CO2 des matériaux qui n'en ont pas encore.
 UPDATE categories_materiaux c
 SET co2_evite_par_kg = f.facteur, source_facteur = f.source
 FROM (VALUES

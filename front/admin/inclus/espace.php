@@ -1,8 +1,22 @@
 <?php
+/**
+ * Configuration commune des pages du back-office (front/admin/).
+ *
+ * Incluse en tête de chaque page du back-office. Elle active la gestion des erreurs PHP, réserve toutes
+ * les pages au rôle administrateur, déclare le menu ($liens) et la feuille de style propre au back-office,
+ * lus ensuite par inclus/entete.php et inclus/navigation.php.
+ */
 require_once __DIR__ . "/../../inclus/erreurs.php";
 
+/** @var string[] Rôles autorisés sur toutes les pages du back-office. */
 $rolesAutorises = ["administrateur"];
 
+/**
+ * Pages du menu du back-office : fichier => [clé de traduction du libellé, icône].
+ * Pas de rôles par entrée : tout le menu est visible pour l'administrateur.
+ *
+ * @var array<string, array{0: string, 1: string}>
+ */
 $liens = [
     "tableau-de-bord.php" => ["nav.tableau_de_bord", "tableau-de-bord.svg"],
     "utilisateurs.php" => ["nav.utilisateurs", "people-svgrepo-com.svg"],
@@ -21,4 +35,4 @@ $liens = [
     "mon-compte.php"   => ["nav.mon_compte", "people-svgrepo-com.svg"],
 ];
 
-$feuillesStyle = ["../assets/css/admin.css"];
+$feuillesStyle = ["../assets/css/transition-pages.css", "../assets/css/admin.css"];

@@ -1,10 +1,38 @@
+/**
+ * @file Configuration commune du front, chargée avant tous les autres scripts
+ * (par inclus/entete.php dans les espaces connectés, et directement par les pages publiques et la page d'erreur).
+ * Regroupe les adresses (API, fichiers de traduction, pages) que les autres scripts utilisent.
+ */
+
+/**
+ * Adresse de base de l'API Go (port 8081), calculée à partir de l'adresse de la page :
+ * « localhost » en développement, l'adresse du serveur une fois déployé, sans rien modifier.
+ * @type {string}
+ */
 const API_BASE_URL = `${location.protocol}//${location.hostname}:8081/api`;
+/**
+ * Dossier des fichiers de traduction JSON (un fichier par code de langue, ex. fr.json).
+ * @type {string}
+ */
 const LOCALES_URL = "/assets/locales";
+/**
+ * Langue utilisée quand aucune n'est choisie, et langue de secours si une clé manque.
+ * @type {string}
+ */
 const LANGUE_PAR_DEFAUT = "fr";
 
-// Adresses des pages (sans « .php » : voir front/.htaccess). Partagées avec la page d'erreur.
+/**
+ * Page de connexion, vers laquelle on renvoie un visiteur non connecté ou dont la session a expiré.
+ * Les adresses n'ont pas d'extension « .php » (réécriture d'URL : voir front/.htaccess).
+ * Partagée avec la page d'erreur.
+ * @type {string}
+ */
 const PAGE_CONNEXION = "/connexion";
 
+/**
+ * Page d'arrivée de chaque rôle après la connexion (clé : rôle renvoyé par /login).
+ * @type {Object<string, string>}
+ */
 const ESPACES = {
     administrateur: "/admin/tableau-de-bord",
     salarie: "/espace/planning",

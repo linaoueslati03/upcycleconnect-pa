@@ -1,4 +1,16 @@
 <?php
+/**
+ * Mon planning : vue par semaine des séances du membre connecté.
+ *
+ * Particulier : formations, ateliers et événements auxquels il est inscrit (GET /api/moi/planning).
+ * Salarié : ateliers et événements qu'il anime (GET /api/salaries/planning) ; un clic ouvre leur modification.
+ * Choix de la semaine et de l'année, navigation semaine précédente / suivante.
+ *
+ * Rôles autorisés : particulier, salarié.
+ * Le contrôle du rôle dans le navigateur vient de espace/inclus/espace.php ; l'API vérifie aussi le rôle.
+ *
+ * @see js/planning.js
+ */
 require "inclus/espace.php";
 $titrePage = "nav.mon_planning";
 ?>
@@ -38,6 +50,7 @@ $titrePage = "nav.mon_planning";
                 </div>
             </div>
 
+            <!-- Navigation entre les semaines -->
             <div class="semaine-titre">
                 <button @click="semainePrecedente">←</button>
                 <h2>{{ $t('salaries.planning.semaine_du', { date: formaterJourMois(debutSemaine) }) }}</h2>
@@ -49,6 +62,7 @@ $titrePage = "nav.mon_planning";
                 {{ $t('planning.aucune_inscription') }}
             </p>
 
+            <!-- Les sept jours de la semaine et leurs séances -->
             <div class="planning">
                 <div class="jour" v-for="(jour, index) in jours" :key="jour">
                     <h3>{{ $t(jour) }}</h3>

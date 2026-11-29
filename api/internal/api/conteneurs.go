@@ -9,8 +9,12 @@ import (
 	"time"
 )
 
+// statutsConteneur liste les statuts possibles d'un conteneur de dépôt.
 var statutsConteneur = []string{"vide", "occupe", "maintenance"}
 
+// ConteneurAdmin représente un conteneur vu par l'administrateur, avec le dépôt
+// qu'il contient éventuellement (dépôt validé ou déposé) : les champs Depot…,
+// codes et déposant valent nil si le conteneur est libre.
 type ConteneurAdmin struct {
 	ID               int     `json:"id"`
 	Site             string  `json:"site"`
@@ -23,6 +27,10 @@ type ConteneurAdmin struct {
 	Deposant         *string `json:"deposant"`
 }
 
+// HistoriqueConteneur est une ligne de l'historique d'un conteneur (table
+// historique_conteneurs). AncienStatut vaut nil pour la mise en service ; DepotID
+// est renseigné quand le changement vient d'un dépôt, Motif quand il a été fait à
+// la main par un administrateur.
 type HistoriqueConteneur struct {
 	ID             int       `json:"id"`
 	AncienStatut   *string   `json:"ancien_statut"`
@@ -33,15 +41,19 @@ type HistoriqueConteneur struct {
 	DateChangement time.Time `json:"date_changement"`
 }
 
+// ConteneurEntree est le corps attendu par POST /api/admin/conteneurs.
 type ConteneurEntree struct {
 	Site string `json:"site"`
 }
 
+// ConteneurStatutEntree est le corps attendu par
+// PUT /api/admin/conteneurs/{id}/statut ; le motif est obligatoire.
 type ConteneurStatutEntree struct {
 	Statut string `json:"statut"`
 	Motif  string `json:"motif"`
 }
 
+// statutConteneurValide indique si statut fait partie de [statutsConteneur].
 func statutConteneurValide(statut string) bool {
 	for _, s := range statutsConteneur {
 		if s == statut {
@@ -51,6 +63,9 @@ func statutConteneurValide(statut string) bool {
 	return false
 }
 
+// journaliserConteneur ajoute une ligne à l'historique du conteneur, dans la
+// transaction tx pour que le changement de statut et sa trace soient enregistrés
+// ensemble. Un motif vide est enregistré comme NULL.
 func journaliserConteneur(tx *sql.Tx, conteneurID int, ancienStatut *string, nouveauStatut string, depotID *int, auteurID int, motif string) error {
 	var motifEnBase *string
 	if motif != "" {
@@ -64,6 +79,13 @@ func journaliserConteneur(tx *sql.Tx, conteneurID int, ancienStatut *string, nou
 	return err
 }
 
+// changerStatutConteneur change le statut d'un conteneur à la suite d'un dépôt
+// (occupé quand l'objet est déposé, vide quand il est récupéré) et le
+// journalise avec l'identifiant du dépôt. Elle est appelée par le changement de
+// statut d'un dépôt, dans sa transaction.
+//
+// La ligne est verrouillée (FOR UPDATE) pour éviter que deux changements
+// simultanés se croisent. Rien n'est fait si le conteneur a déjà ce statut.
 func changerStatutConteneur(tx *sql.Tx, conteneurID int, nouveauStatut string, depotID int, auteurID int) error {
 	var ancienStatut string
 	if err := tx.QueryRow("SELECT statut FROM conteneurs WHERE id = $1 FOR UPDATE", conteneurID).Scan(&ancienStatut); err != nil {
@@ -78,6 +100,9 @@ func changerStatutConteneur(tx *sql.Tx, conteneurID int, nouveauStatut string, d
 	return journaliserConteneur(tx, conteneurID, &ancienStatut, nouveauStatut, &depotID, auteurID, "")
 }
 
+// gererListeConteneursAdmin traite GET /api/admin/conteneurs (administrateur) :
+// elle renvoie tous les conteneurs triés par site, chacun avec le dépôt en cours
+// (validé ou déposé), ses codes et le nom du déposant.
 func (s *Serveur) gererListeConteneursAdmin(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.exigerRole(w, r, roleAdministrateur); !ok {
 		return
@@ -110,6 +135,10 @@ func (s *Serveur) gererListeConteneursAdmin(w http.ResponseWriter, r *http.Reque
 	envoyerJSON(w, http.StatusOK, conteneurs)
 }
 
+// gererCreationConteneur traite POST /api/admin/conteneurs (administrateur) : elle
+// crée un conteneur sur le site indiqué, avec le statut par défaut défini en
+// base, et journalise sa « Mise en service » dans la même transaction. Elle
+// répond 201 avec le conteneur créé, ou 400 si le site est vide.
 func (s *Serveur) gererCreationConteneur(w http.ResponseWriter, r *http.Request) {
 	adminID, ok := s.exigerRole(w, r, roleAdministrateur)
 	if !ok {
@@ -154,6 +183,12 @@ func (s *Serveur) gererCreationConteneur(w http.ResponseWriter, r *http.Request)
 	envoyerJSON(w, http.StatusCreated, c)
 }
 
+// gererChangementStatutConteneur traite PUT /api/admin/conteneurs/{id}/statut
+// (administrateur) : changement manuel du statut d'un conteneur (par exemple une
+// mise en maintenance), avec un motif obligatoire enregistré dans l'historique.
+//
+// Réponses : 400 si le statut est inconnu, si le motif est vide ou si le
+// conteneur a déjà ce statut, 404 si le conteneur n'existe pas.
 func (s *Serveur) gererChangementStatutConteneur(w http.ResponseWriter, r *http.Request) {
 	adminID, ok := s.exigerRole(w, r, roleAdministrateur)
 	if !ok {
@@ -218,6 +253,10 @@ func (s *Serveur) gererChangementStatutConteneur(w http.ResponseWriter, r *http.
 	envoyerJSON(w, http.StatusOK, map[string]string{"statut": entree.Statut})
 }
 
+// gererHistoriqueConteneur traite GET /api/admin/conteneurs/{id}/historique
+// (administrateur) : elle renvoie l'historique des statuts du conteneur, du plus
+// récent au plus ancien, avec le nom de l'auteur de chaque changement. Un
+// conteneur inexistant donne une liste vide.
 func (s *Serveur) gererHistoriqueConteneur(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.exigerRole(w, r, roleAdministrateur); !ok {
 		return

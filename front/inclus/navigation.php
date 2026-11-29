@@ -1,3 +1,9 @@
+<?php /**
+ * Menu latéral des espaces et du back-office (inclus/navigation.php), construit à partir de $liens.
+ * Une entrée qui porte des rôles (data-roles) est cachée au départ ; assets/js/api.js n'affiche que celles
+ * du rôle connecté. Le pied du menu contient le choix de la langue, la cloche des notifications et la
+ * déconnexion ; leurs textes et leur contenu sont remplis par les scripts communs.
+ */ ?>
 <?php $adresse = fn(string $fichier): string => preg_replace('/\.php$/', "", $fichier); /* liens sans « .php » (voir .htaccess) */ ?>
 <aside>
 
@@ -31,6 +37,7 @@
         </button>
     </div>
 
+    <!-- Panneau des notifications, rempli par assets/js/notifications-site.js -->
     <section id="panneau-notifications" class="panneau-notifications" hidden>
         <header>
             <h2></h2>

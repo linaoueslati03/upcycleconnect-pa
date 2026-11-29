@@ -1,3 +1,9 @@
+<?php /**
+ * Galerie publique des projets d'upcycling partagés (sujet : « partager leurs créations avec la communauté »).
+ * Deux vues sur la même page : la galerie (/projets) et un projet (/projets?projet=12). Ouverte à tous.
+ * Scripts : assets/js/vitrine.js (connexion, langue) et assets/js/galerie-projets.js (GET /api/projets et
+ * GET /api/projets/{id}). Le bandeau commun est inclus/bandeau-public.php.
+ */ ?>
 <?php require_once __DIR__ . "/inclus/ressource.php"; ?>
 <!DOCTYPE html>
 <html lang="fr">
@@ -21,8 +27,6 @@
     <script src="<?= ressource("assets/js/api.js") ?>"></script>
 </head>
 
-<!-- Galerie publique des projets d'upcycling partagés (sujet : « partager leurs créations avec la communauté »).
-     Deux vues sur la même page : la galerie (/projets) et un projet (/projets?projet=12). Ouverte à tous. -->
 <body class="page-accueil page-publique page-projets">
 
     <div id="app">

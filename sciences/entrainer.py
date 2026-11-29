@@ -1,3 +1,15 @@
+"""Entraîne et compare les modèles de prédiction de la prochaine demande d'un acteur.
+
+Les dernières coupures servent de jeu de test (découpage dans le temps, comme en conditions réelles) ;
+les réglages sont choisis par validation croisée sur l'entraînement uniquement. Trois modèles
+(arbre de décision, random forest, régression logistique) sont comparés à deux références simples.
+L'arbre retenu est exporté en JSON pour l'API Go, après vérification que son parcours donne
+exactement les mêmes probabilités que scikit-learn.
+
+Utilisation :
+    python3 entrainer.py [--dataset donnees/dataset.csv] [--coupures-test 2] [--sortie modeles] [--export dossier]
+"""
+
 import argparse
 import json
 from datetime import datetime
@@ -5,6 +17,7 @@ from pathlib import Path
 
 import matplotlib
 
+# Rendu sans écran (fichiers PNG uniquement) : à choisir avant d'importer pyplot.
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pandas as pd
@@ -25,15 +38,19 @@ from sklearn.tree import DecisionTreeClassifier, plot_tree
 from extraire_dataset import VARIABLES
 from profils import SITES, TYPES_DEMANDE
 
+# Dossiers du script et de l'API Go, où sont écrits arbre.json et cas_test.json.
 DOSSIER = Path(__file__).resolve().parent
 DOSSIER_ML = DOSSIER.parent / "api" / "internal" / "ml"
+# Graine commune pour des résultats reproductibles, et nombre de cas exportés pour les tests Go.
 GRAINE = 42
 NOMBRE_CAS_TEST = 60
 
+# Variables catégorielles (encodées en indicatrices 0/1), numériques, et compteurs dont on dérive des parts.
 CATEGORIELLES = ["role", "derniere_demande", "categorie_preferee", "site_principal"]
 NUMERIQUES = [v for v in VARIABLES if v not in CATEGORIELLES]
 COMPTEURS = ["nb_formations", "nb_ateliers", "nb_evenements", "nb_depots", "nb_achats_annonces"]
 
+# Noms affichés des modèles comparés (dans les métriques) et version courte pour la figure.
 NOMS_MODELES = {
     "arbre": "Arbre de décision",
     "foret": "Random forest",
@@ -52,6 +69,7 @@ NOMS_COURTS = {
 
 
 def lire_arguments():
+    """Lit les options de la ligne de commande."""
     parser = argparse.ArgumentParser(description="Entraîne et compare les modèles de prédiction de la prochaine demande.")
     parser.add_argument("--dataset", type=Path, default=DOSSIER / "donnees" / "dataset.csv",
                         help="dataset produit par extraire_dataset.py (défaut : donnees/dataset.csv)")
@@ -65,6 +83,11 @@ def lire_arguments():
 
 
 def valeurs_possibles(dataset):
+    """Liste les valeurs possibles de chaque variable catégorielle.
+
+    Elles sont fixées à l'avance (et non déduites du seul entraînement) pour que l'entraînement,
+    le test et l'API Go produisent exactement les mêmes colonnes.
+    """
     categories = sorted(set(dataset["categorie_preferee"]) | {"aucune"})
     return {
         "role": ["particulier", "professionnel"],
@@ -75,6 +98,18 @@ def valeurs_possibles(dataset):
 
 
 def encoder(lignes, valeurs):
+    """Transforme les lignes du dataset en variables numériques pour scikit-learn.
+
+    Garde les variables numériques, ajoute la part de chaque type de demande dans le total des
+    compteurs (0 si aucune demande), et une colonne indicatrice par valeur catégorielle possible.
+
+    Args:
+        lignes (pandas.DataFrame): lignes du dataset.
+        valeurs (dict): valeurs possibles des variables catégorielles (voir valeurs_possibles).
+
+    Returns:
+        pandas.DataFrame: matrice des variables encodées.
+    """
     colonnes = {nom: lignes[nom].astype(float) for nom in NUMERIQUES}
     total = lignes[COMPTEURS].sum(axis=1)
     for compteur in COMPTEURS:
@@ -86,6 +121,11 @@ def encoder(lignes, valeurs):
 
 
 def references(entrainement, test):
+    """Calcule les prédictions des deux références auxquelles les modèles sont comparés.
+
+    La première prédit toujours la classe la plus fréquente de l'entraînement ; la seconde prédit
+    le même type que la dernière demande (ou la classe majoritaire s'il n'y en a pas).
+    """
     majorite = entrainement["cible"].mode()[0]
     predictions_majorite = pd.Series(majorite, index=test.index)
     predictions_derniere = test["derniere_demande"].where(test["derniere_demande"].isin(TYPES_DEMANDE), majorite)
@@ -93,6 +133,13 @@ def references(entrainement, test):
 
 
 def entrainer_modeles(x, y):
+    """Règle et entraîne les trois modèles par recherche en grille.
+
+    Le critère est le F1 macro, qui donne le même poids à chaque classe même si certaines sont rares.
+
+    Returns:
+        dict: nom du modèle -> GridSearchCV entraîné.
+    """
     validation = StratifiedKFold(n_splits=5, shuffle=True, random_state=GRAINE)
     recherches = {
         "arbre": GridSearchCV(
@@ -120,6 +167,7 @@ def entrainer_modeles(x, y):
 
 
 def scores(y_vrai, y_predit):
+    """Calcule l'exactitude, le F1 macro et les scores par classe d'un jeu de prédictions."""
     return {
         "exactitude": round(accuracy_score(y_vrai, y_predit), 4),
         "f1_macro": round(f1_score(y_vrai, y_predit, average="macro", labels=TYPES_DEMANDE, zero_division=0), 4),
@@ -134,11 +182,13 @@ def scores(y_vrai, y_predit):
 
 
 def importances(modele, colonnes, nombre=15):
+    """Renvoie les variables les plus importantes d'un modèle à arbres (importance non nulle uniquement)."""
     serie = pd.Series(modele.feature_importances_, index=colonnes).sort_values(ascending=False)
     return {nom: round(valeur, 4) for nom, valeur in serie.head(nombre).items() if valeur > 0}
 
 
 def figure_comparaison(resultats, chemin):
+    """Enregistre le diagramme en barres qui compare exactitude et F1 macro de chaque modèle."""
     noms = list(resultats)
     exactitudes = [resultats[n]["exactitude"] * 100 for n in noms]
     f1 = [resultats[n]["f1_macro"] * 100 for n in noms]
@@ -160,6 +210,7 @@ def figure_comparaison(resultats, chemin):
 
 
 def figure_confusion(y_vrai, y_predit, chemin):
+    """Enregistre la matrice de confusion de l'arbre sur le jeu de test."""
     fig, axe = plt.subplots(figsize=(7, 6))
     ConfusionMatrixDisplay(confusion_matrix(y_vrai, y_predit, labels=TYPES_DEMANDE), display_labels=TYPES_DEMANDE).plot(
         ax=axe, cmap="Greens", colorbar=False, xticks_rotation=35)
@@ -172,6 +223,7 @@ def figure_confusion(y_vrai, y_predit, chemin):
 
 
 def figure_importances(valeurs, chemin):
+    """Enregistre le graphique des variables les plus importantes de l'arbre."""
     serie = pd.Series(valeurs).sort_values()
     fig, axe = plt.subplots(figsize=(8, 6))
     axe.barh(serie.index, serie.values * 100, color="#2E7D32")
@@ -183,6 +235,7 @@ def figure_importances(valeurs, chemin):
 
 
 def figure_arbre(arbre, colonnes, chemin):
+    """Enregistre un aperçu des trois premiers niveaux de l'arbre."""
     fig, axe = plt.subplots(figsize=(22, 10))
     plot_tree(arbre, max_depth=3, feature_names=list(colonnes), class_names=list(arbre.classes_),
               filled=True, impurity=False, proportion=True, rounded=True, fontsize=7, ax=axe)
@@ -193,6 +246,10 @@ def figure_arbre(arbre, colonnes, chemin):
 
 
 def encoder_comme_go(modele, variables):
+    """Encode les variables d'un acteur exactement comme le fait l'API Go à partir de arbre.json.
+
+    Sert à vérifier l'export : même ordre de colonnes que encoder(), sans pandas.
+    """
     encodage = modele["encodage"]
     vecteur = [float(variables[nom]) for nom in encodage["numeriques"]]
     total = sum(float(variables[compteur]) for compteur in encodage["parts"])
@@ -203,6 +260,7 @@ def encoder_comme_go(modele, variables):
 
 
 def parcourir(modele, vecteur):
+    """Parcourt l'arbre exporté depuis la racine et renvoie les probabilités de la feuille atteinte."""
     noeud = modele["noeuds"][0]
     while "probabilites" not in noeud:
         suivant = noeud["gauche"] if vecteur[noeud["variable"]] <= noeud["seuil"] else noeud["droite"]
@@ -211,10 +269,16 @@ def parcourir(modele, vecteur):
 
 
 def classe_predite(modele, probabilites):
+    """Renvoie la classe la plus probable (à égalité, la première, comme numpy.argmax et l'API Go)."""
     return modele["classes"][max(range(len(probabilites)), key=lambda i: (probabilites[i], -i))]
 
 
 def construire_modele(arbre, colonnes, valeurs, version, resultat_test):
+    """Convertit l'arbre scikit-learn en dictionnaire sérialisable (format de arbre.json).
+
+    Chaque nœud interne donne l'indice de la variable, le seuil et ses deux enfants ;
+    chaque feuille donne les probabilités des classes et son effectif.
+    """
     t = arbre.tree_
     noeuds = []
     for i in range(t.node_count):
@@ -244,10 +308,19 @@ def construire_modele(arbre, colonnes, valeurs, version, resultat_test):
 
 
 def valeur_brute(valeur):
+    """Convertit un scalaire numpy en valeur Python native, sérialisable en JSON."""
     return valeur.item() if hasattr(valeur, "item") else valeur
 
 
 def exporter_arbre(arbre, colonnes, valeurs, version, resultat_test, dataset, dossier):
+    """Exporte l'arbre et des cas de test pour l'API Go, après vérification.
+
+    Toutes les lignes du dataset sont encodées et parcourues comme dans Go : l'export est refusé
+    si une seule probabilité ou classe diffère de scikit-learn.
+
+    Returns:
+        int: nombre de nœuds de l'arbre exporté.
+    """
     modele = construire_modele(arbre, colonnes, valeurs, version, resultat_test)
     attendues = arbre.predict_proba(encoder(dataset, valeurs))
     ecarts = 0
@@ -280,6 +353,7 @@ def exporter_arbre(arbre, colonnes, valeurs, version, resultat_test, dataset, do
 
 
 def main():
+    """Point d'entrée : découpe, entraîne, évalue, écrit métriques et figures, puis exporte l'arbre."""
     args = lire_arguments()
     dataset = pd.read_csv(args.dataset)
     coupures = sorted(dataset["coupure"].unique())

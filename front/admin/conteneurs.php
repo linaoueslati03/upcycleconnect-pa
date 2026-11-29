@@ -1,4 +1,13 @@
 <?php
+/**
+ * Back-office : conteneurs de dépôt.
+ *
+ * Liste des conteneurs filtrée par statut (vide, occupé, maintenance) avec le dépôt en cours et son code
+ * d'ouverture, ajout d'un conteneur, changement de statut avec un motif et historique de ces changements.
+ * Accès : administrateur uniquement (admin/inclus/espace.php) ; l'API refuse aussi ces routes aux autres rôles.
+ *
+ * @see js/conteneurs.js
+ */
 require "inclus/espace.php";
 $titrePage = "nav.conteneurs";
 ?>
@@ -23,6 +32,7 @@ $titrePage = "nav.conteneurs";
             <p class="discret">{{ $t('admin.conteneurs.explication') }}</p>
             <p v-if="erreur" class="erreur">{{ erreur }}</p>
 
+            <!-- Filtre par statut -->
             <div class="filtres">
                 <button v-for="filtre in filtres" :key="filtre.valeur"
                     class="pill" :class="{ active: filtreStatut === filtre.valeur }"
@@ -31,6 +41,7 @@ $titrePage = "nav.conteneurs";
                 </button>
             </div>
 
+            <!-- Liste des conteneurs -->
             <section class="carte section-categories">
                 <p v-if="conteneursFiltres.length === 0">{{ $t('admin.conteneurs.aucun') }}</p>
                 <table v-else class="tableau">
@@ -68,6 +79,7 @@ $titrePage = "nav.conteneurs";
                 </table>
             </section>
 
+            <!-- Fenêtre modale : ajouter un conteneur -->
             <fenetre-modale :ouverte="ajoutOuvert" :titre="$t('admin.conteneurs.ajouter')" @fermer="ajoutOuvert = false">
                 <form @submit.prevent="ajouter">
                     <div class="form-group">
@@ -82,6 +94,7 @@ $titrePage = "nav.conteneurs";
                 </form>
             </fenetre-modale>
 
+            <!-- Fenêtre modale : changer le statut (motif obligatoire) -->
             <fenetre-modale :ouverte="changementOuvert" @fermer="fermerChangement"
                 :titre="changement.conteneur ? $t('admin.conteneurs.changer_statut_de', { site: changement.conteneur.site, id: changement.conteneur.id }) : ''">
                 <p v-if="changement.conteneur.depot_id" class="erreur">{{ $t('admin.conteneurs.alerte_depot_en_cours') }}</p>
@@ -108,6 +121,7 @@ $titrePage = "nav.conteneurs";
                 </form>
             </fenetre-modale>
 
+            <!-- Historique des statuts du conteneur choisi -->
             <section v-if="historique.conteneur" class="carte section-categories">
                 <h2>{{ $t('admin.conteneurs.historique_de', { site: historique.conteneur.site, id: historique.conteneur.id }) }}</h2>
                 <p v-if="historique.lignes.length === 0">{{ $t('admin.conteneurs.historique_vide') }}</p>

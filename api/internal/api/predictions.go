@@ -11,6 +11,11 @@ import (
 	"github.com/linaoueslati03/upcycleconnect-pa/api/internal/ml"
 )
 
+// predictionsParPage est le nombre d'acteurs par page de la liste des
+// prédictions. requeteVariablesActeurs lit, pour chaque acteur (particulier ou
+// professionnel), son identité et les 16 variables du modèle calculées par la
+// vue vue_variables_acteurs ; la catégorie préférée est convertie en code
+// (« aucune » si l'acteur n'en a pas), comme à l'entraînement.
 const (
 	predictionsParPage      = 20
 	requeteVariablesActeurs = `
@@ -24,6 +29,7 @@ const (
 		LEFT JOIN categories_materiaux cm ON cm.id = v.categorie_preferee`
 )
 
+// ActeurPredit identifie l'acteur concerné par une prédiction.
 type ActeurPredit struct {
 	ID     int    `json:"id"`
 	Prenom string `json:"prenom"`
@@ -32,12 +38,17 @@ type ActeurPredit struct {
 	Role   string `json:"role"`
 }
 
+// InfosModele résume le modèle utilisé (version et scores mesurés sur le jeu de
+// test) pour l'afficher à côté des prédictions.
 type InfosModele struct {
 	Version        string  `json:"version"`
 	ExactitudeTest float64 `json:"exactitude_test"`
 	F1MacroTest    float64 `json:"f1_macro_test"`
 }
 
+// DetailPrediction est la réponse de GET /api/admin/predictions/{id} : l'acteur,
+// ses variables, la prédiction complète (probabilités et chemin de décision) et
+// les informations du modèle.
 type DetailPrediction struct {
 	Utilisateur ActeurPredit  `json:"utilisateur"`
 	Variables   ml.Variables  `json:"variables"`
@@ -45,6 +56,8 @@ type DetailPrediction struct {
 	Modele      InfosModele   `json:"modele"`
 }
 
+// LignePrediction est une ligne de la liste des prédictions : l'acteur, la
+// classe prédite, sa probabilité et l'ancienneté de sa dernière demande.
 type LignePrediction struct {
 	ActeurPredit
 	Classe                     string  `json:"classe"`
@@ -52,6 +65,9 @@ type LignePrediction struct {
 	JoursDepuisDerniereDemande int     `json:"jours_depuis_derniere_demande"`
 }
 
+// PagePredictions est la réponse de GET /api/admin/predictions. Repartition donne
+// le nombre d'acteurs prédits pour chaque classe, Total le nombre d'acteurs qui
+// correspondent aux filtres.
 type PagePredictions struct {
 	Modele      InfosModele       `json:"modele"`
 	Repartition []Comptage        `json:"repartition"`
@@ -61,10 +77,14 @@ type PagePredictions struct {
 	ParPage     int               `json:"par_page"`
 }
 
+// scanneur est satisfaite par *sql.Row et *sql.Rows, pour lire un acteur avec la
+// même fonction depuis une requête à une ligne ou à plusieurs lignes.
 type scanneur interface {
 	Scan(dest ...any) error
 }
 
+// lireActeur lit une ligne de [requeteVariablesActeurs] : l'identité de l'acteur
+// et ses variables, dans l'ordre exact des colonnes de la requête.
 func lireActeur(ligne scanneur) (ActeurPredit, ml.Variables, error) {
 	var a ActeurPredit
 	var v ml.Variables
@@ -77,10 +97,15 @@ func lireActeur(ligne scanneur) (ActeurPredit, ml.Variables, error) {
 	return a, v, err
 }
 
+// infosModele renvoie la version et les scores du modèle chargé au démarrage.
 func (s *Serveur) infosModele() InfosModele {
 	return InfosModele{Version: s.modele.Version, ExactitudeTest: s.modele.ExactitudeTest, F1MacroTest: s.modele.F1MacroTest}
 }
 
+// gererPredictionActeur traite GET /api/admin/predictions/{id} (administrateur) :
+// elle calcule à la demande la prochaine demande probable d'un acteur. Elle
+// répond 404 si l'utilisateur n'est ni particulier ni professionnel (seuls ces
+// rôles figurent dans la vue des variables).
 func (s *Serveur) gererPredictionActeur(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.exigerRole(w, r, roleAdministrateur); !ok {
 		return
@@ -109,6 +134,14 @@ func (s *Serveur) gererPredictionActeur(w http.ResponseWriter, r *http.Request) 
 	})
 }
 
+// gererListePredictions traite GET /api/admin/predictions (administrateur) : elle
+// calcule la prédiction de tous les acteurs, puis renvoie une page triée par
+// probabilité décroissante (puis par identifiant, pour un ordre stable).
+//
+// Paramètres facultatifs : classe (une classe du modèle), role (particulier ou
+// professionnel) et page ; une classe ou un rôle inconnus donnent 400. Les
+// prédictions ne sont pas stockées : le modèle est appliqué en Go à chaque appel,
+// ce qui suppose un nombre d'acteurs raisonnable.
 func (s *Serveur) gererListePredictions(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.exigerRole(w, r, roleAdministrateur); !ok {
 		return
@@ -148,6 +181,8 @@ func (s *Serveur) gererListePredictions(w http.ResponseWriter, r *http.Request) 
 			continue
 		}
 		prediction := s.modele.Predire(variables)
+		// La répartition est comptée après le filtre de rôle mais avant le filtre
+		// de classe, pour que chaque onglet de classe garde son nombre.
 		parClasse[prediction.Classe]++
 		if filtreClasse != "" && prediction.Classe != filtreClasse {
 			continue

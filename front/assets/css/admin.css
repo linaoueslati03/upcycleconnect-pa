@@ -1,44 +1,8 @@
-/* Transition douce entre deux pages des espaces (Chrome, Edge) : l'ancienne page se fond dans la nouvelle,
-   le menu latéral reste immobile au lieu d'être redessiné. Sans effet sur les navigateurs qui ne le gèrent pas. */
-@view-transition {
-    navigation: auto;
-}
+/* Espace administrateur (pages de admin/), chargée par admin/inclus/espace.php après style.css.
+   Compléments propres à l'administration : utilisateurs, catégories, conteneurs, validations,
+   finances, reporting (prédictions), notifications, tableau de bord et validation des annonces. */
 
-aside {
-    view-transition-name: menu-lateral;
-}
-
-::view-transition-group(menu-lateral) {
-    animation: none;
-}
-
-::view-transition-old(root) {
-    animation: 0.1s ease-out both sortie-page;
-}
-
-::view-transition-new(root) {
-    animation: 0.2s 0.03s ease-out both entree-page;
-}
-
-@keyframes sortie-page {
-    to {
-        opacity: 0;
-    }
-}
-
-@keyframes entree-page {
-    from {
-        opacity: 0;
-        transform: translateY(6px);
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    ::view-transition-old(root),
-    ::view-transition-new(root) {
-        animation: none;
-    }
-}
+/* === Utilisateurs et catégories === */
 
 .statut-suspendu {
     color: #b91c1c;
@@ -89,6 +53,10 @@ label.lien-action {
     letter-spacing: 1px;
 }
 
+/* === Conteneurs : couleur selon l'état === */
+
+/* Comme pour les paiements et les contrats, la classe est construite dans la page à partir du statut
+   (« 'conteneur-' + statut ») : un nouveau statut demande une nouvelle règle ici. */
 .conteneur-vide {
     background-color: #d1e7dd;
     color: #2E7D32;
@@ -103,6 +71,8 @@ label.lien-action {
     background-color: #f8d7da;
     color: #a33;
 }
+
+/* === Validation des prestations (formations, ateliers, événements) === */
 
 .fiche-validation {
     margin-bottom: 20px;
@@ -138,8 +108,7 @@ label.lien-action {
     color: #92720a;
 }
 
-.bouton-refus,
-.bouton-refus:hover:not(:disabled) {
+.bouton-refus {
     border-color: #c62828;
     background-color: #c62828;
 }
@@ -156,11 +125,14 @@ label.lien-action {
     gap: 20px;
 }
 
+/* Codes d'ouverture et codes-barres (conteneurs, documents), en police à chasse fixe */
 .code {
     font-family: monospace;
     font-weight: 600;
     letter-spacing: 1px;
 }
+
+/* === Finances, contrats et notifications : pastilles de statut === */
 
 .periode-finances {
     align-items: flex-end;
@@ -170,6 +142,7 @@ label.lien-action {
     margin-bottom: 0;
 }
 
+/* Classes construites à partir du statut : 'paiement-' + statut, 'contrat-' + statut, 'notif-' + statut */
 .paiement-reussi,
 .notif-envoyee,
 .contrat-actif,
@@ -198,9 +171,7 @@ label.lien-action {
     color: #4b5563;
 }
 
-.formulaire-parametres {
-    max-width: 420px;
-}
+/* === Reporting : graphiques et prédictions du modèle === */
 
 .grille-totaux-reporting {
     grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
@@ -303,6 +274,8 @@ label.lien-action {
     margin: 4px 0;
 }
 
+/* === Notifications : texte dans chaque langue et choix des destinataires === */
+
 .formulaire-notification {
     max-width: 900px;
 }
@@ -363,7 +336,7 @@ label.lien-action {
     margin: 4px 0 0;
 }
 
-/* Tableau de bord (page d'arrivée de l'administrateur) */
+/* === Tableau de bord (page d'arrivée de l'administrateur) === */
 .comparaison-periode {
     margin: -6px 0 0;
 }
@@ -476,13 +449,14 @@ label.lien-action {
     margin: 24px 0 8px;
 }
 
+/* Sous 900 px, le tableau de bord repasse sur une colonne */
 @media (max-width: 900px) {
     .grille-tableau-de-bord {
         grid-template-columns: minmax(0, 1fr);
     }
 }
 
-/* Validation des annonces : projets potentiels et photos de l'annonce */
+/* === Validation des annonces : projets potentiels et photos de l'annonce === */
 .projets-moderation {
     display: block;
     margin-top: 4px;

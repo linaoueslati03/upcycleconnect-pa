@@ -1,3 +1,6 @@
+-- Migration 021 : documents PDF archivés.
+-- Le PDF est stocké dans la base (BYTEA) avec ses liens vers l'utilisateur, l'offre ou l'inscription concernés.
+-- Les liens passent à NULL si l'élément lié est supprimé, pour garder le document.
 CREATE TABLE IF NOT EXISTS documents (
     id BIGSERIAL PRIMARY KEY,
     type_document VARCHAR(40) NOT NULL,
@@ -10,6 +13,7 @@ CREATE TABLE IF NOT EXISTS documents (
     contenu_pdf BYTEA NOT NULL,
     date_creation TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 
+    -- Types de documents admis (liste étendue par les migrations 024 et 025).
     CONSTRAINT documents_type_valide CHECK (
         type_document IN (
             'fiche_atelier',
@@ -22,6 +26,7 @@ CREATE TABLE IF NOT EXISTS documents (
     )
 );
 
+-- Index pour retrouver les documents d'un utilisateur, d'une inscription, d'une offre, et les plus récents.
 CREATE INDEX IF NOT EXISTS idx_documents_utilisateur
     ON documents(utilisateur_id);
 

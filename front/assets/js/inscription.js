@@ -1,9 +1,22 @@
-// Création d'un compte particulier ou professionnel, puis connexion automatique et arrivée dans son espace.
-// Depuis la page d'accueil, /inscription?role=professionnel arrive avec le bon profil déjà choisi.
+/**
+ * @file Page d'inscription (inscription.php) : création d'un compte particulier ou professionnel,
+ * puis connexion automatique et arrivée dans son espace (ou retour à la page publique d'origine).
+ * Depuis la page d'accueil, /inscription?role=professionnel arrive avec le bon profil déjà choisi.
+ * Routes API appelées : GET /api/langues, POST /api/comptes, POST /api/login.
+ */
 
+/**
+ * Rôles qu'un visiteur peut choisir lui-même ; les autres comptes (salarié, administrateur) sont créés
+ * par l'administration. Un ?role= inconnu donne « particulier ».
+ * @type {Array<string>}
+ */
 const ROLES_INSCRIPTION = ["particulier", "professionnel"];
 
 demarrerApp({
+    /**
+     * @returns {Object} Compte à créer (champs envoyés à POST /api/comptes), confirmation du mot de passe,
+     * message d'erreur et indicateur d'envoi en cours (désactive le bouton).
+     */
     data() {
         const roleDemande = new URLSearchParams(window.location.search).get("role");
         return {
@@ -21,6 +34,10 @@ demarrerApp({
         };
     },
 
+    /**
+     * Retrouve l'identifiant de la langue affichée (GET /api/langues) pour l'enregistrer comme langue préférée.
+     * @async
+     */
     async mounted() {
         // Le compte garde la langue dans laquelle la personne s'est inscrite
         try {
@@ -34,6 +51,13 @@ demarrerApp({
     },
 
     methods: {
+        /**
+         * Crée le compte puis connecte la personne avec les mêmes identifiants.
+         * Les deux mots de passe saisis doivent être identiques (vérifié avant l'envoi, l'API applique ses propres
+         * règles). Si la connexion automatique échoue, le compte existe déjà : on renvoie vers la page de connexion.
+         * @async
+         * @returns {Promise<void>}
+         */
         async creerCompte() {
             this.erreur = "";
             if (this.compte.mot_de_passe !== this.confirmation) {

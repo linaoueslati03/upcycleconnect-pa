@@ -10,15 +10,13 @@ import (
 	"time"
 )
 
-// Catalogue des formations, ateliers et événements (page Catalogue des particuliers).
+// OffreCatalogue est une session (formation, atelier ou événement) telle qu'affichée sur la page
+// Catalogue des particuliers.
 //
-// GET /api/catalogue                 sessions publiées à venir, de la plus proche à la plus lointaine ;
-// GET /api/catalogue?vue=passees     sessions passées auxquelles la personne connectée était inscrite
-//                                    (de la plus récente à la plus ancienne), avec leur attestation ;
-// ?type=formation|atelier|evenement  limite à un type.
-// Chaque session indique aussi son animateur, le matériel à apporter (formations), et si la personne
-// connectée y est inscrite. Sans connexion, la liste à venir reste lisible (inscrit vaut false).
-
+// Tarif, NbPlaces, PlacesRestantes et Materiel (matériel à apporter) n'existent que pour
+// les formations. Animateur est le créateur de l'offre, sous la forme « Prénom N. ».
+// Inscrit, InscriptionID et AttestationID concernent la personne connectée (Inscrit vaut false
+// sans connexion).
 type OffreCatalogue struct {
 	Type        string     `json:"type"`
 	ID          int        `json:"id"`
@@ -38,6 +36,13 @@ type OffreCatalogue struct {
 	AttestationID   *int    `json:"attestation_id"`
 }
 
+// requeteCatalogue réunit les trois tables d'offres avec des colonnes communes (UNION ALL),
+// en mettant NULL pour les colonnes propres aux formations.
+//
+// Paramètres : $1 est l'utilisateur connecté (0 pour un visiteur), $2 le type demandé ou une
+// chaîne vide, $3 la vue (passees, ou autre chose pour les sessions à venir). Les places restantes
+// sont le nombre de places moins le nombre d'inscriptions, et l'attestation est le document
+// archivé pour l'inscription de la personne connectée.
 const requeteCatalogue = `
 	WITH offres AS (
 		SELECT 'formation' AS type, id, titre, description, date_debut, date_fin, lieu, statut, createur_id,
@@ -65,6 +70,13 @@ const requeteCatalogue = `
 	         CASE WHEN $3 = 'passees' THEN o.date_debut END DESC,
 	         o.type, o.id`
 
+// gererCatalogue traite GET /api/catalogue (catalogue des formations, ateliers et événements).
+//
+//   - Sans paramètre : sessions publiées à venir, de la plus proche à la plus lointaine.
+//     Ouvert à tous : sans connexion, la liste reste lisible.
+//   - ?vue=passees : sessions déjà commencées auxquelles la personne connectée était inscrite,
+//     de la plus récente à la plus ancienne, avec leur attestation (401 sans connexion).
+//   - ?type=formation, atelier ou evenement : limite la liste à un type.
 func (s *Serveur) gererCatalogue(w http.ResponseWriter, r *http.Request) {
 	utilisateurID, _ := s.roleConnecte(r)
 	typeFiltre := r.URL.Query().Get("type")
@@ -105,6 +117,8 @@ func (s *Serveur) gererCatalogue(w http.ResponseWriter, r *http.Request) {
 		}
 		o.NbPlaces = entierOuNil(nbPlaces)
 		o.PlacesRestantes = entierOuNil(placesRestantes)
+		// Les inscriptions peuvent dépasser la capacité (par exemple si le nombre de places a été
+		// réduit après coup) : on affiche alors 0 place restante plutôt qu'un nombre négatif.
 		if o.PlacesRestantes != nil && *o.PlacesRestantes < 0 {
 			zero := 0
 			o.PlacesRestantes = &zero
@@ -123,6 +137,8 @@ func (s *Serveur) gererCatalogue(w http.ResponseWriter, r *http.Request) {
 }
 
 // Texte facultatif : nil si absent ou vide
+// texteOuNil renvoie nil pour un texte facultatif absent ou vide (espaces seuls compris),
+// et un pointeur vers le texte sinon.
 func texteOuNil(valeur sql.NullString) *string {
 	if !valeur.Valid || strings.TrimSpace(valeur.String) == "" {
 		return nil
@@ -130,6 +146,7 @@ func texteOuNil(valeur sql.NullString) *string {
 	return &valeur.String
 }
 
+// entierOuNil renvoie nil pour un entier NULL, et un pointeur vers sa valeur sinon.
 func entierOuNil(valeur sql.NullInt64) *int {
 	if !valeur.Valid {
 		return nil
@@ -138,11 +155,15 @@ func entierOuNil(valeur sql.NullInt64) *int {
 	return &v
 }
 
+// InscriptionEntree est le corps JSON de POST /api/inscriptions. TypeOffre vaut formation,
+// atelier ou evenement.
 type InscriptionEntree struct {
 	TypeOffre string `json:"type_offre"`
 	OffreID   int    `json:"offre_id"`
 }
 
+// Inscription représente l'inscription d'un particulier à une offre (table inscriptions).
+// StatutPaiement et MontantPaye gardent la trace du paiement pour une formation payante.
 type Inscription struct {
 	ID              int       `json:"id"`
 	UtilisateurID   int       `json:"utilisateur_id"`
@@ -153,12 +174,22 @@ type Inscription struct {
 	MontantPaye     float64   `json:"montant_paye"`
 }
 
+// tableParTypeOffre associe chaque type d'offre à sa table. Elle sert aussi de liste blanche :
+// seuls ces noms de table sont concaténés dans les requêtes SQL.
 var tableParTypeOffre = map[string]string{
 	"formation": "formations",
 	"atelier":   "ateliers",
 	"evenement": "evenements",
 }
 
+// gererCreationInscription traite POST /api/inscriptions, réservé aux particuliers.
+//
+// L'offre doit être publiée et ne pas avoir commencé (400 sinon). Une formation payante est
+// refusée avec 402 : elle passe par le paiement (POST /api/commandes). Il renvoie 409 si
+// la personne est déjà inscrite ou s'il ne reste plus de place, et 404 si l'offre n'existe pas.
+//
+// Après l'inscription, la personne gagne des points, son attestation PDF est archivée et
+// le créateur de l'offre est notifié. L'inscription est renvoyée avec le code 201.
 func (s *Serveur) gererCreationInscription(w http.ResponseWriter, r *http.Request) {
 	utilisateurID, ok := s.exigerRole(w, r, roleParticulier)
 	if !ok {
@@ -184,6 +215,8 @@ func (s *Serveur) gererCreationInscription(w http.ResponseWriter, r *http.Reques
 	}
 	defer tx.Rollback()
 
+	// La ligne de l'offre reste verrouillée (FOR UPDATE) jusqu'à la fin de la transaction :
+	// deux inscriptions simultanées ne peuvent pas prendre la dernière place en même temps.
 	var statutOffre string
 	var nbPlaces sql.NullInt64
 	var dejaCommencee bool
@@ -293,6 +326,9 @@ func (s *Serveur) gererCreationInscription(w http.ResponseWriter, r *http.Reques
 	envoyerJSON(w, http.StatusCreated, ins)
 }
 
+// placesColonne renvoie l'expression SQL du nombre de places d'un type d'offre. Seules
+// les formations ont une capacité ; pour les ateliers et les événements, NULL signifie
+// « sans limite ».
 func placesColonne(typeOffre string) string {
 	if typeOffre == "formation" {
 		return "nb_places"

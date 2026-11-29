@@ -14,6 +14,10 @@ import (
 	"unicode/utf8"
 )
 
+// Réglages des notifications push envoyées depuis le back-office : taille d'une page
+// de l'historique, nombre maximal de destinataires par appel à OneSignal (au-delà, l'envoi
+// est découpé en plusieurs appels), longueurs maximales en caractères, et valeurs possibles
+// de notifications.statut.
 const (
 	notificationsParPage    = 20
 	destinatairesParEnvoi   = 2000
@@ -23,11 +27,19 @@ const (
 	statutNotificationEchec = "echec"
 )
 
+// urlOneSignal est l'adresse de l'API d'envoi de OneSignal ; c'est une variable pour que
+// les tests puissent la remplacer par un faux serveur.
+//
+// ciblesNotification liste les cibles possibles : tous (particuliers et professionnels actifs),
+// particuliers, professionnels, utilisateur (une seule personne), ou prediction (les acteurs
+// dont le modèle de prédiction annonce une prochaine demande donnée).
 var (
 	urlOneSignal       = "https://api.onesignal.com/notifications"
 	ciblesNotification = []string{"tous", "particuliers", "professionnels", "utilisateur", "prediction"}
 )
 
+// ContenuNotification est le titre et le message d'une notification, en français et en anglais ;
+// OneSignal affiche la version qui correspond à la langue de l'appareil.
 type ContenuNotification struct {
 	TitreFR   string
 	MessageFR string
@@ -35,6 +47,9 @@ type ContenuNotification struct {
 	MessageEN string
 }
 
+// DemandeNotification est le corps JSON de POST /api/admin/notifications. DestinataireID sert
+// pour la cible utilisateur, ClassePredite pour la cible prediction. Les textes anglais sont
+// facultatifs : à défaut, les textes français sont repris (voir [DemandeNotification.valider]).
 type DemandeNotification struct {
 	Cible          string `json:"cible"`
 	DestinataireID *int   `json:"destinataire_id"`
@@ -45,6 +60,8 @@ type DemandeNotification struct {
 	MessageEN      string `json:"message_en"`
 }
 
+// Notification est une ligne de l'historique des envois (table notifications). Destinataire et
+// Auteur sont les noms complets (« Prénom Nom »), Erreur le message d'échec de OneSignal.
 type Notification struct {
 	ID              int       `json:"id"`
 	TitreFR         string    `json:"titre_fr"`
@@ -62,6 +79,7 @@ type Notification struct {
 	DateEnvoi       time.Time `json:"date_envoi"`
 }
 
+// PageNotifications est une page de l'historique, avec le nombre total d'envois pour la pagination.
 type PageNotifications struct {
 	Notifications []Notification `json:"notifications"`
 	Total         int            `json:"total"`
@@ -69,11 +87,21 @@ type PageNotifications struct {
 	ParPage       int            `json:"par_page"`
 }
 
+// reponseOneSignal reprend la partie utile de la réponse de OneSignal. ID est vide quand aucun
+// destinataire n'est abonné aux notifications ; Errors détaille alors pourquoi.
 type reponseOneSignal struct {
 	ID     string `json:"id"`
 	Errors any    `json:"errors"`
 }
 
+// envoyerOneSignal envoie une notification push aux utilisateurs donnés via l'API de OneSignal,
+// par paquets de [destinatairesParEnvoi], et renvoie les identifiants OneSignal des envois
+// séparés par des virgules.
+//
+// Les utilisateurs sont désignés par leur identifiant UpcycleConnect, que le front enregistre
+// comme external_id auprès de OneSignal à la connexion. Les variables d'environnement
+// ONESIGNAL_APP_ID et ONESIGNAL_REST_API_KEY sont obligatoires. Une erreur est renvoyée si
+// OneSignal est injoignable, répond par une erreur HTTP, ou si aucun destinataire n'est abonné.
 func envoyerOneSignal(destinataires []int, contenu ContenuNotification) (string, error) {
 	appID := os.Getenv("ONESIGNAL_APP_ID")
 	cleREST := os.Getenv("ONESIGNAL_REST_API_KEY")
@@ -128,6 +156,8 @@ func envoyerOneSignal(destinataires []int, contenu ContenuNotification) (string,
 	return strings.Join(identifiants, ","), nil
 }
 
+// validerCible vérifie la cible et le paramètre qui va avec (destinataire pour utilisateur,
+// classe parmi celles du modèle pour prediction). Il renvoie un message d'erreur, ou une chaîne vide.
 func (d *DemandeNotification) validerCible(classes []string) string {
 	if !slices.Contains(ciblesNotification, d.Cible) {
 		return "cible invalide"
@@ -141,6 +171,9 @@ func (d *DemandeNotification) validerCible(classes []string) string {
 	return ""
 }
 
+// valider contrôle toute la demande : la cible, puis les textes, débarrassés des espaces autour.
+// Le titre et le message en français sont obligatoires ; s'il manque une version anglaise,
+// la version française est reprise. Il renvoie un message d'erreur, ou une chaîne vide.
 func (d *DemandeNotification) valider(classes []string) string {
 	if message := d.validerCible(classes); message != "" {
 		return message
@@ -168,6 +201,12 @@ func (d *DemandeNotification) valider(classes []string) string {
 	return ""
 }
 
+// destinatairesNotification renvoie les identifiants des comptes visés par une demande.
+//
+// Seuls les comptes actifs sont visés. Pour les cibles tous, particuliers, professionnels et
+// utilisateur, seuls les particuliers et les professionnels peuvent être destinataires. Pour la cible
+// prediction, le modèle est appliqué à chaque acteur actif et seuls ceux dont la classe prédite
+// correspond sont gardés.
 func (s *Serveur) destinatairesNotification(d DemandeNotification) ([]int, error) {
 	if d.Cible == "prediction" {
 		lignes, err := s.db.Query(requeteVariablesActeurs + " WHERE u.statut = 'actif'")
@@ -220,6 +259,8 @@ func (s *Serveur) destinatairesNotification(d DemandeNotification) ([]int, error
 	return ids, lignes.Err()
 }
 
+// demandeDepuisRequete construit une demande à partir des paramètres d'URL cible, destinataire_id
+// et classe_predite (utilisé pour l'aperçu du nombre de destinataires).
 func demandeDepuisRequete(r *http.Request) DemandeNotification {
 	d := DemandeNotification{Cible: r.URL.Query().Get("cible"), ClassePredite: r.URL.Query().Get("classe_predite")}
 	if id, err := strconv.Atoi(r.URL.Query().Get("destinataire_id")); err == nil {
@@ -228,6 +269,9 @@ func demandeDepuisRequete(r *http.Request) DemandeNotification {
 	return d
 }
 
+// gererApercuDestinataires traite GET /api/admin/notifications/destinataires, réservé aux
+// administrateurs : il renvoie {"nombre": n}, le nombre de comptes que toucherait un envoi
+// avec la cible indiquée dans l'URL, sans rien envoyer (400 si la cible est invalide).
 func (s *Serveur) gererApercuDestinataires(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.exigerRole(w, r, roleAdministrateur); !ok {
 		return
@@ -245,6 +289,13 @@ func (s *Serveur) gererApercuDestinataires(w http.ResponseWriter, r *http.Reques
 	envoyerJSON(w, http.StatusOK, map[string]int{"nombre": len(ids)})
 }
 
+// gererEnvoiNotificationAdmin traite POST /api/admin/notifications, réservé aux administrateurs :
+// il envoie une notification push via OneSignal et l'ajoute à l'historique.
+//
+// Il renvoie 400 si la demande est invalide ou si aucun compte actif ne correspond à la cible.
+// Un échec de OneSignal n'empêche pas l'enregistrement : l'envoi est alors historisé avec le statut
+// echec et le message d'erreur. Dans les deux cas, la notification enregistrée est renvoyée
+// avec le code 201.
 func (s *Serveur) gererEnvoiNotificationAdmin(w http.ResponseWriter, r *http.Request) {
 	auteurID, ok := s.exigerRole(w, r, roleAdministrateur)
 	if !ok {
@@ -314,6 +365,8 @@ func (s *Serveur) gererEnvoiNotificationAdmin(w http.ResponseWriter, r *http.Req
 	envoyerJSON(w, http.StatusCreated, notification)
 }
 
+// requeteNotifications lit l'historique des notifications avec les noms du destinataire et de
+// l'auteur ; on y ajoute la clause WHERE ou ORDER BY voulue. Voir [lireLigneNotification].
 const requeteNotifications = `
 	SELECT n.id, n.titre_fr, n.message_fr, n.titre_en, n.message_en, n.cible, n.destinataire_id,
 	       CASE WHEN d.id IS NULL THEN NULL ELSE d.prenom || ' ' || d.nom END,
@@ -324,6 +377,7 @@ const requeteNotifications = `
 	LEFT JOIN utilisateurs d ON d.id = n.destinataire_id
 	LEFT JOIN utilisateurs a ON a.id = n.auteur_id`
 
+// lireLigneNotification lit une ligne sélectionnée avec [requeteNotifications].
 func lireLigneNotification(ligne scanneur) (Notification, error) {
 	var n Notification
 	err := ligne.Scan(&n.ID, &n.TitreFR, &n.MessageFR, &n.TitreEN, &n.MessageEN, &n.Cible, &n.DestinataireID,
@@ -331,10 +385,14 @@ func lireLigneNotification(ligne scanneur) (Notification, error) {
 	return n, err
 }
 
+// lireNotification relit une notification de l'historique par son identifiant.
 func (s *Serveur) lireNotification(id int) (Notification, error) {
 	return lireLigneNotification(s.db.QueryRow(requeteNotifications+" WHERE n.id = $1", id))
 }
 
+// gererHistoriqueNotifications traite GET /api/admin/notifications, réservé aux administrateurs :
+// l'historique des envois, du plus récent au plus ancien, par pages de [notificationsParPage]
+// (paramètre ?page=, 1 par défaut).
 func (s *Serveur) gererHistoriqueNotifications(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.exigerRole(w, r, roleAdministrateur); !ok {
 		return

@@ -1,4 +1,14 @@
 <?php
+/**
+ * Back-office : vue d'ensemble des plannings.
+ *
+ * Séances (formations, ateliers, événements) animées ou suivies par chaque personne, avec filtres par type de
+ * participation, « à venir seulement » et recherche par nom.
+ * Accès : administrateur uniquement (admin/inclus/espace.php) ; l'API refuse aussi ces routes aux autres rôles.
+ * Données : GET /api/admin/plannings.
+ *
+ * @see js/plannings.js
+ */
 require "inclus/espace.php";
 $titrePage = "nav.plannings";
 ?>
@@ -19,6 +29,7 @@ $titrePage = "nav.plannings";
                 <h1>{{ $t('admin.plannings.titre') }}</h1>
             </div>
 
+            <!-- Filtres et recherche -->
             <div class="filtres">
                 <button v-for="filtre in filtres" :key="filtre.valeur"
                     class="pill" :class="{ active: participation === filtre.valeur }"
@@ -35,6 +46,7 @@ $titrePage = "nav.plannings";
             <p v-if="erreur" class="erreur">{{ erreur }}</p>
             <p v-if="!erreur && entreesFiltrees.length === 0">{{ $t('admin.plannings.aucune') }}</p>
 
+            <!-- Tableau des séances -->
             <section v-if="entreesFiltrees.length > 0" class="carte">
                 <table class="tableau">
                     <thead>

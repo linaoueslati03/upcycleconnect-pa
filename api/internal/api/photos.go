@@ -7,20 +7,28 @@ import (
 	"strconv"
 )
 
-// Photos envoyées par formulaire (projets d'upcycling, annonces) : lecture, vérification et envoi.
+// Ce fichier gère les photos envoyées par formulaire (projets d'upcycling, annonces) :
+// lecture, vérification et envoi.
 // Les photos sont stockées dans la base. Le format est vérifié d'après le contenu du fichier
 // (JPG, PNG ou WebP), jamais d'après ce que le navigateur annonce.
 
+// taillePhotoMax est la taille maximale acceptée pour une photo, en octets.
 const taillePhotoMax = 5 << 20 // 5 Mo par photo (le navigateur les réduit avant l'envoi)
 
+// typesPhotoAcceptes liste les types MIME autorisés, tels que détectés par
+// [http.DetectContentType] à partir du contenu du fichier.
 var typesPhotoAcceptes = map[string]bool{"image/jpeg": true, "image/png": true, "image/webp": true}
 
+// photoEnvoyee est une photo lue et vérifiée, prête à être enregistrée en base :
+// son type MIME réel et son contenu brut.
 type photoEnvoyee struct {
 	typ     string
 	contenu []byte
 }
 
-// Type réel d'une photo, d'après son contenu ; "" si refusée.
+// typePhoto renvoie le type MIME réel d'une photo, déduit de son contenu, ou "" si ce
+// type n'est pas accepté. On ne se fie jamais au type annoncé par le navigateur, qui
+// peut être falsifié.
 func typePhoto(contenu []byte) string {
 	if typ := http.DetectContentType(contenu); typesPhotoAcceptes[typ] {
 		return typ
@@ -28,8 +36,13 @@ func typePhoto(contenu []byte) string {
 	return ""
 }
 
-// Lit un formulaire multipart et ses fichiers « photos » (au plus « maximum ») ; répond l'erreur sinon.
-// Les autres champs restent lisibles ensuite avec r.FormValue.
+// lirePhotosEnvoyees lit un formulaire multipart et ses fichiers « photos » (au plus maximum).
+// Elle renvoie les photos vérifiées et true ; en cas de problème (formulaire illisible, trop
+// de photos, photo trop lourde ou format refusé), elle répond elle-même 400 et renvoie false.
+//
+// La taille totale du corps est bornée avant la lecture, pour qu'un envoi trop gros soit
+// coupé au lieu d'être chargé en mémoire. Les autres champs restent lisibles ensuite
+// avec r.FormValue.
 func lirePhotosEnvoyees(w http.ResponseWriter, r *http.Request, maximum int) ([]photoEnvoyee, bool) {
 	r.Body = http.MaxBytesReader(w, r.Body, int64(maximum)*taillePhotoMax+(1<<20))
 	if err := r.ParseMultipartForm(1 << 20); err != nil {
@@ -70,7 +83,10 @@ func lirePhotosEnvoyees(w http.ResponseWriter, r *http.Request, maximum int) ([]
 	return photos, true
 }
 
-// Envoie une photo ; « publique » : peut être gardée en cache par tous (sinon seulement par le navigateur).
+// servirPhoto envoie le contenu d'une photo avec son type. Si publique est vrai, la photo
+// peut être gardée en cache par tous (proxys compris) ; sinon seulement par le navigateur.
+// L'en-tête X-Content-Type-Options: nosniff empêche le navigateur de réinterpréter le
+// fichier comme un autre type (HTML ou script, par exemple).
 func servirPhoto(w http.ResponseWriter, typ string, contenu []byte, publique bool) {
 	cache := "private, max-age=3600"
 	if publique {

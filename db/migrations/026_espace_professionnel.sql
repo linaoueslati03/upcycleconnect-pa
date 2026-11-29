@@ -1,3 +1,5 @@
+-- Migration 026 : espace professionnel.
+--
 -- Espace professionnel : entreprise, abonnement Premium, publicité, statistiques d'impact,
 -- alertes de collecte et notifications dans le site.
 
@@ -62,6 +64,7 @@ CREATE TABLE notifications_utilisateurs (
 CREATE INDEX notifications_utilisateurs_liste ON notifications_utilisateurs (utilisateur_id, date_creation DESC);
 
 -- 5. Abonnement Premium et campagnes publicitaires achetés comme les autres commandes
+-- Remplace la contrainte de type pour accepter les deux nouveaux types de commande.
 ALTER TABLE commandes DROP CONSTRAINT commandes_type_check;
 ALTER TABLE commandes ADD CONSTRAINT commandes_type_check
     CHECK (type IN ('formation', 'vente', 'abonnement', 'publicite'));

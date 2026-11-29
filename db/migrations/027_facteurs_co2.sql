@@ -1,3 +1,5 @@
+-- Migration 027 : facteurs de CO2 évité par matériau.
+--
 -- Facteurs de CO2 évité par kg d'objet réemployé (modifiables par l'administrateur, page Catégories).
 -- Le CO2 évité affiché aux professionnels est une ESTIMATION : poids × facteur du matériau.
 -- Sources vérifiées le 18/11/2026 (identifiants de la Base Carbone, consultables sur base-empreinte.ademe.fr).

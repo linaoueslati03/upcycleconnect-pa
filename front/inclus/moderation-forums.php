@@ -1,5 +1,13 @@
-<?php /* Modération des forums : même contenu dans le back-office (admin/moderation.php)
-            et dans l'espace salarié (espace/moderation.php). Script : assets/js/moderation-forums.js */ ?>
+<?php /**
+ * Modération des forums : même contenu dans le back-office (admin/moderation.php)
+ * et dans l'espace salarié (espace/moderation.php). Script : assets/js/moderation-forums.js
+ *
+ * Deux listes filtrables : les sujets (valider, refuser, épingler) et les messages signalés
+ * (masquer ou rétablir le message, rejeter le signalement). Données : GET /api/moderation/sujets
+ * et GET /api/moderation/signalements ; l'API vérifie que le compte est administrateur ou salarié.
+ *
+ * @see assets/js/moderation-forums.js
+ */ ?>
 <div class="page-header">
     <h1>{{ $t('admin.moderation.titre') }}</h1>
 </div>

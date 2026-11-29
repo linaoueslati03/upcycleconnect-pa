@@ -1,8 +1,12 @@
+-- Migration 022 : reporting et variables du modèle de prédiction.
+--
 -- Bloc Sciences : données communes au reporting et au modèle de prédiction.
 -- variables_acteurs(p_date) ne regarde que ce qui s'est passé avant p_date :
 -- Python l'appelle avec une date de coupure pour l'entraînement,
 -- Go lit vue_variables_acteurs (calculée à now()) pour prédire en temps réel.
 
+-- Ramène un lieu saisi librement à l'un des sites de l'association (ou 'autre'),
+-- pour pouvoir compter les demandes par site.
 CREATE OR REPLACE FUNCTION normaliser_site(texte TEXT)
 RETURNS TEXT
 LANGUAGE sql IMMUTABLE AS $$
@@ -50,6 +54,8 @@ UNION ALL
     SELECT ab.utilisateur_id, 'premium', ab.date_debut::TIMESTAMP, NULL, NULL
     FROM abonnements ab;
 
+-- Variables par acteur (particulier ou professionnel) calculées à la date p_date,
+-- uniquement à partir des données antérieures à cette date (pas de fuite du futur dans l'entraînement).
 CREATE OR REPLACE FUNCTION variables_acteurs(p_date TIMESTAMP)
 RETURNS TABLE (
     utilisateur_id INT,
@@ -168,9 +174,11 @@ LANGUAGE sql STABLE AS $$
     LEFT JOIN premium pr ON pr.utilisateur_id = a.id
 $$;
 
+-- Variables à l'instant présent, lues par l'API Go pour la prédiction en temps réel.
 CREATE OR REPLACE VIEW vue_variables_acteurs AS
     SELECT * FROM variables_acteurs(now()::TIMESTAMP);
 
+-- Index qui accélèrent les filtres par utilisateur et par date de variables_acteurs.
 CREATE INDEX IF NOT EXISTS inscriptions_utilisateur_date ON inscriptions (utilisateur_id, date_inscription);
 CREATE INDEX IF NOT EXISTS depots_utilisateur_date ON depots (utilisateur_id, date_demande);
 CREATE INDEX IF NOT EXISTS paiements_utilisateur_date ON paiements (utilisateur_id, date_paiement);

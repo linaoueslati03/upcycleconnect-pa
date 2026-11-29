@@ -2,6 +2,7 @@
 # Les mêmes règles existent pour le serveur de développement PHP dans front/routeur.php :
 # toute modification ici doit y être reportée.
 
+# Pas de liste des fichiers d'un dossier, pas de négociation de contenu (elle interférerait avec la réécriture).
 Options -Indexes -MultiViews
 DirectoryIndex index.php
 
@@ -12,6 +13,7 @@ ErrorDocument 404 /erreur.php?code=404
 ErrorDocument 500 /erreur.php?code=500
 ErrorDocument 503 /erreur.php?code=503
 
+# Réécriture d'URL, si mod_rewrite est activé (il l'est par la commande du service web dans docker-compose.yml).
 <IfModule mod_rewrite.c>
     RewriteEngine On
 

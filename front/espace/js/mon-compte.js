@@ -1,4 +1,25 @@
+/**
+ * @file Application Vue de la page « Mon compte » (espace/mon-compte.php), pour les particuliers,
+ * les professionnels et les salariés : profil et langue préférée, mot de passe (changement imposé
+ * après une réinitialisation par un administrateur), notifications push (OneSignal), documents PDF archivés,
+ * et pour le professionnel : informations d'entreprise et abonnement premium.
+ * Routes API appelées : GET et PUT /api/moi, GET /api/langues, PUT /api/moi/mot-de-passe,
+ * GET /api/moi/documents, GET /api/documents/{id}/pdf, POST /api/moi/notifications/test,
+ * PUT /api/pro/entreprise, GET /api/pro/abonnement, POST /api/pro/abonnement/resilier,
+ * POST /api/commandes (abonnement, via demarrerAchat).
+ */
+
+/**
+ * Application Vue de la page, créée et montée sur #app par demarrerApp (api.js)
+ * une fois le menu filtré selon le rôle et les traductions chargées.
+ */
 demarrerApp({
+    /**
+     * État de la page. Chaque bloc modifiable a sa valeur enregistrée (`profil`, `entreprise`)
+     * et un brouillon édité dans la fenêtre modale, pour pouvoir annuler sans rien perdre.
+     * `etatPush` vaut « verification » tant que l'état réel des notifications n'est pas connu.
+     * @returns {Object}
+     */
     data() {
         return {
             profil: { nom: "", prenom: "", email: "", langue_preferee_id: null },
@@ -31,6 +52,12 @@ demarrerApp({
         };
     },
 
+    /**
+     * Charge les documents, l'état des notifications push, le compte et les langues ;
+     * charge l'abonnement d'un professionnel, et ouvre d'office le changement de mot de passe s'il est imposé.
+     * @async
+     * @returns {Promise<void>}
+     */
     async mounted() {
         this.chargerDocuments();
         this.chargerEtatPush();
@@ -61,13 +88,25 @@ demarrerApp({
     },
 
     computed: {
+        /**
+         * Nom de la langue préférée enregistrée, affiché dans le profil.
+         * @returns {string|undefined}
+         */
         libelleLangue() {
             return this.langues.find((l) => l.id === this.profil.langue_preferee_id)?.libelle;
         },
     },
 
     methods: {
-        // Notifications push : l'état affiché est celui du navigateur et de OneSignal, pas une simple préférence
+        formaterDate,
+
+        /**
+         * Lit l'état des notifications push : l'état affiché est celui du navigateur et de OneSignal
+         * (objet notificationsPush de assets/js/onesignal.js), pas une simple préférence enregistrée,
+         * puis suit ses changements. « indisponibles » si le script OneSignal n'est pas chargé.
+         * @async
+         * @returns {Promise<void>}
+         */
         async chargerEtatPush() {
             // Le script OneSignal est chargé en différé : on attend la fin du chargement de la page avant de le lire
             if (document.readyState === "loading") {
@@ -83,6 +122,11 @@ demarrerApp({
             });
         },
 
+        /**
+         * Demande l'activation des notifications push (autorisation du navigateur puis abonnement OneSignal).
+         * @async
+         * @returns {Promise<void>}
+         */
         async activerPush() {
             this.pushEnCours = true;
             this.messagePush = "";
@@ -97,6 +141,11 @@ demarrerApp({
             this.pushEnCours = false;
         },
 
+        /**
+         * Désactive les notifications push pour ce navigateur.
+         * @async
+         * @returns {Promise<void>}
+         */
         async desactiverPush() {
             this.pushEnCours = true;
             this.messagePush = "";
@@ -111,6 +160,11 @@ demarrerApp({
             this.pushEnCours = false;
         },
 
+        /**
+         * Demande à l'API d'envoyer une notification de test, et indique si elle a bien été envoyée en push.
+         * @async
+         * @returns {Promise<void>}
+         */
         async testerPush() {
             this.pushEnCours = true;
             this.messagePush = "";
@@ -126,7 +180,11 @@ demarrerApp({
             this.pushEnCours = false;
         },
 
-        // PDF archivés à mon nom (contrats, attestations, documents administratifs)
+        /**
+         * Charge la liste des PDF archivés au nom de l'utilisateur (contrats, attestations, documents administratifs).
+         * @async
+         * @returns {Promise<void>}
+         */
         async chargerDocuments() {
             try {
                 const reponse = await appelerApi("/moi/documents");
@@ -140,10 +198,12 @@ demarrerApp({
             }
         },
 
-        formaterDateDocument(date) {
-            return new Date(date).toLocaleDateString(langueCourante(), { day: "numeric", month: "long", year: "numeric" });
-        },
-
+        /**
+         * Ouvre un document PDF dans un nouvel onglet (recupererPdf, api.js, car l'API exige le jeton).
+         * @async
+         * @param {Object} d - Document de la liste.
+         * @returns {Promise<void>}
+         */
         async ouvrirDocument(d) {
             try {
                 await recupererPdf(`/documents/${d.id}/pdf`);
@@ -152,6 +212,12 @@ demarrerApp({
             }
         },
 
+        /**
+         * Télécharge un document PDF sous le nom « document-<id>.pdf ».
+         * @async
+         * @param {Object} d - Document de la liste.
+         * @returns {Promise<void>}
+         */
         async telechargerDocument(d) {
             try {
                 await recupererPdf(`/documents/${d.id}/pdf`, { nomFichier: `document-${d.id}.pdf`, telecharger: true });
@@ -160,6 +226,10 @@ demarrerApp({
             }
         },
 
+        /**
+         * Ouvre la fenêtre de modification du profil, sur une copie des valeurs enregistrées.
+         * @returns {void}
+         */
         ouvrirProfil() {
             this.brouillonProfil = { ...this.profil };
             this.erreurProfil = "";
@@ -167,6 +237,10 @@ demarrerApp({
             this.profilOuvert = true;
         },
 
+        /**
+         * Ouvre la fenêtre de changement de mot de passe avec des champs vides.
+         * @returns {void}
+         */
         ouvrirMotDePasse() {
             this.motsDePasse = { ancien_mot_de_passe: "", nouveau_mot_de_passe: "" };
             this.erreurMotDePasse = "";
@@ -174,6 +248,11 @@ demarrerApp({
             this.motDePasseOuvert = true;
         },
 
+        /**
+         * Enregistre le profil ; si la langue préférée a changé, la page est rechargée dans cette langue.
+         * @async
+         * @returns {Promise<void>}
+         */
         async enregistrerProfil() {
             this.erreurProfil = "";
             this.messageProfil = "";
@@ -192,6 +271,12 @@ demarrerApp({
             }
         },
 
+        /**
+         * Change le mot de passe (l'ancien est vérifié par l'API). En cas de succès, l'obligation de changer
+         * de mot de passe est levée, y compris dans le navigateur, ce qui débloque les autres pages (exigerConnexion, api.js).
+         * @async
+         * @returns {Promise<void>}
+         */
         async changerMotDePasse() {
             this.erreurMotDePasse = "";
             this.messageMotDePasse = "";
@@ -210,8 +295,15 @@ demarrerApp({
             localStorage.removeItem("changer_mot_de_passe");
         },
 
+        /**
+         * Formatage du prix de l'abonnement (outils.js).
+         */
         formaterPrix,
 
+        /**
+         * Ouvre la fenêtre des informations d'entreprise (SIRET, adresse) du professionnel.
+         * @returns {void}
+         */
         ouvrirEntreprise() {
             this.brouillonEntreprise = { siret: this.entreprise.siret, adresse: this.entreprise.adresse };
             this.erreurEntreprise = "";
@@ -219,6 +311,11 @@ demarrerApp({
             this.entrepriseOuverte = true;
         },
 
+        /**
+         * Enregistre le SIRET et l'adresse de l'entreprise, puis affiche les valeurs renvoyées par l'API.
+         * @async
+         * @returns {Promise<void>}
+         */
         async enregistrerEntreprise() {
             this.erreurEntreprise = "";
             const reponse = await appelerApi("/pro/entreprise", { method: "PUT", body: JSON.stringify(this.brouillonEntreprise) });
@@ -232,6 +329,11 @@ demarrerApp({
             this.messageEntreprise = t("compte.entreprise.enregistree");
         },
 
+        /**
+         * Charge l'abonnement du professionnel (offre, prix, échéance) ; un échec laisse le bloc vide.
+         * @async
+         * @returns {Promise<void>}
+         */
         async chargerAbonnement() {
             const reponse = await appelerApi("/pro/abonnement");
             if (reponse.ok) {
@@ -239,7 +341,12 @@ demarrerApp({
             }
         },
 
-        // Paiement par la page de paiement (simulée tant que Stripe n'est pas branché)
+        /**
+         * Souscrit l'abonnement premium : crée une commande « abonnement » et redirige vers le paiement Stripe
+         * (demarrerAchat, outils.js). L'identifiant de référence vaut 0, car l'abonnement ne porte sur aucun élément.
+         * @async
+         * @returns {Promise<void>}
+         */
         async passerPremium() {
             this.erreurAbonnement = "";
             this.achatEnCours = true;
@@ -250,6 +357,11 @@ demarrerApp({
             }
         },
 
+        /**
+         * Résilie l'abonnement premium, puis recharge son état.
+         * @async
+         * @returns {Promise<void>}
+         */
         async resilier() {
             this.resiliationOuverte = false;
             this.erreurAbonnement = "";

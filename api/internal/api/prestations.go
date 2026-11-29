@@ -8,6 +8,10 @@ import (
 	"strings"
 )
 
+// Prestation représente une prestation du catalogue (table prestations), avec
+// le libellé de sa catégorie. Statut vaut "brouillon" ou "publie". La même
+// structure sert de corps de requête en création et en modification ; ID et
+// Categorie y sont alors ignorés.
 type Prestation struct {
 	ID          int     `json:"id"`
 	Titre       string  `json:"titre"`
@@ -17,10 +21,15 @@ type Prestation struct {
 	Statut      string  `json:"statut"`
 }
 
+// selectionPrestations est le début commun des requêtes de lecture des
+// prestations ; les colonnes sont dans l'ordre attendu par les Scan.
 const selectionPrestations = `
 	SELECT p.id, p.titre, p.categorie_id, c.libelle, p.tarif, p.statut
 	FROM prestations p JOIN categories_prestations c ON c.id = p.categorie_id`
 
+// validerPrestation vérifie qu'une prestation a un titre et une catégorie, un
+// tarif positif ou nul et un statut valide. Elle renvoie le message d'erreur à
+// afficher, ou une chaîne vide si tout est correct.
 func validerPrestation(p Prestation) string {
 	if strings.TrimSpace(p.Titre) == "" || p.CategorieID <= 0 {
 		return "titre et catégorie obligatoires"
@@ -34,6 +43,9 @@ func validerPrestation(p Prestation) string {
 	return ""
 }
 
+// gererListePrestations traite GET /api/prestations : sans connexion ou pour un
+// non-administrateur, elle renvoie seulement les prestations publiées ; un
+// administrateur voit aussi les brouillons.
 func (s *Serveur) gererListePrestations(w http.ResponseWriter, r *http.Request) {
 	requete := selectionPrestations + " WHERE p.statut = 'publie' ORDER BY p.id"
 	if _, role := s.roleConnecte(r); role == roleAdministrateur {
@@ -59,6 +71,9 @@ func (s *Serveur) gererListePrestations(w http.ResponseWriter, r *http.Request) 
 	envoyerJSON(w, http.StatusOK, prestations)
 }
 
+// gererCreationPrestation traite POST /api/prestations (administrateur) : elle
+// crée une prestation et répond 201, ou 400 si les données sont invalides ou si
+// la catégorie est inconnue ou désactivée.
 func (s *Serveur) gererCreationPrestation(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.exigerRole(w, r, roleAdministrateur); !ok {
 		return
@@ -97,6 +112,10 @@ func (s *Serveur) gererCreationPrestation(w http.ResponseWriter, r *http.Request
 	envoyerJSON(w, http.StatusCreated, p)
 }
 
+// gererModificationPrestation traite PUT /api/prestations/{id} (administrateur) :
+// elle remplace le titre, la catégorie, le tarif et le statut. Garder la
+// catégorie actuelle reste permis même si elle a été désactivée depuis. Elle
+// répond 404 si la prestation n'existe pas.
 func (s *Serveur) gererModificationPrestation(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.exigerRole(w, r, roleAdministrateur); !ok {
 		return
@@ -155,6 +174,9 @@ func (s *Serveur) gererModificationPrestation(w http.ResponseWriter, r *http.Req
 	envoyerJSON(w, http.StatusOK, p)
 }
 
+// gererSuppressionPrestation traite DELETE /api/prestations/{id}
+// (administrateur) : elle supprime définitivement la prestation et répond 204,
+// ou 404 si elle n'existe pas.
 func (s *Serveur) gererSuppressionPrestation(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.exigerRole(w, r, roleAdministrateur); !ok {
 		return

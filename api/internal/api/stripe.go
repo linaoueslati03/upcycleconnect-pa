@@ -1,6 +1,7 @@
 package api
 
 import (
+    "database/sql"
     "encoding/json"
     "errors"
     "fmt"
@@ -14,6 +15,9 @@ import (
     "github.com/stripe/stripe-go/v82/webhook"
 )
 
+// stripeSessionWebhook contient les champs utiles d'une session Checkout reçue dans un
+// événement du webhook. AmountTotal est en centimes ; PaymentIntent est gardé brut car son
+// format varie (voir [paymentIntentID]).
 type stripeSessionWebhook struct {
     ID               string            `json:"id"`
     ClientReferenceID string            `json:"client_reference_id"`
@@ -24,7 +28,10 @@ type stripeSessionWebhook struct {
     PaymentIntent     json.RawMessage   `json:"payment_intent"`
 }
 
-// Récupère l'identifiant du PaymentIntent.
+// paymentIntentID renvoie l'identifiant du PaymentIntent (le paiement Stripe proprement
+// dit) contenu dans la session, ou "" s'il est absent. Selon la requête, Stripe envoie ce
+// champ soit comme un simple identifiant, soit comme un objet complet : les deux formes
+// sont acceptées.
 func paymentIntentID(raw json.RawMessage) string {
     if len(raw) == 0 || string(raw) == "null" {
         return ""
@@ -49,7 +56,9 @@ func paymentIntentID(raw json.RawMessage) string {
     return ""
 }
 
-// Retrouve l'ID de commande à partir des données Stripe.
+// idCommandeStripe retrouve l'identifiant de la commande UpcycleConnect à partir de la
+// session Stripe : d'abord dans les métadonnées commande_id, sinon dans
+// client_reference_id (les deux sont renseignés par urlPaiement).
 func idCommandeStripe(session stripeSessionWebhook) (int, error) {
     id := session.Metadata["commande_id"]
 
@@ -64,8 +73,21 @@ func idCommandeStripe(session stripeSessionWebhook) (int, error) {
     return strconv.Atoi(id)
 }
 
-// Webhook Stripe : aucune session utilisateur requise.
-// La sécurité repose sur la signature Stripe.
+// gererWebhookStripe traite POST /api/stripe/webhook, appelée par les serveurs de Stripe et
+// non par le front : aucune session utilisateur n'est demandée. La sécurité repose sur la
+// signature de l'en-tête Stripe-Signature, vérifiée avec STRIPE_WEBHOOK_SECRET ; un appel
+// non signé par Stripe est refusé (400).
+//
+// Événements traités :
+//
+//   - checkout.session.completed et checkout.session.async_payment_succeeded : si la
+//     session est payée et que le montant (en centimes) et la devise (EUR) correspondent à
+//     la commande, celle-ci est confirmée (voir confirmerCommande) ;
+//   - checkout.session.expired : la commande expire et ses réservations sont libérées ;
+//   - checkout.session.async_payment_failed : la commande est annulée.
+//
+// Les autres événements sont ignorés. La réponse 200 indique à Stripe que l'événement est
+// traité ; en cas d'erreur (code 4xx ou 5xx), Stripe renvoie l'événement plus tard.
 func (s *Serveur) gererWebhookStripe(
     w http.ResponseWriter,
     r *http.Request,
@@ -137,6 +159,12 @@ func (s *Serveur) gererWebhookStripe(
 
     commandeID, err := idCommandeStripe(sessionStripe)
 
+    // Un événement d'un autre type, sans commande, est accusé (200) pour que Stripe ne le
+    // renvoie pas en boucle ; seuls les événements de session Checkout exigent une commande.
+    if (err != nil || commandeID <= 0) && !strings.HasPrefix(string(event.Type), "checkout.session.") {
+        w.WriteHeader(http.StatusOK)
+        return
+    }
     if err != nil || commandeID <= 0 {
         http.Error(
             w,
@@ -240,8 +268,11 @@ func (s *Serveur) gererWebhookStripe(
 
         // Confirmation dans le système UpcycleConnect.
         // Cela déclenche les opérations associées à la commande.
+        // La session payée (cs_…) doit être la dernière créée pour la commande ; le
+        // PaymentIntent (pi_…) est gardé comme référence du paiement.
         _, err = s.confirmerCommande(
             commandeID,
+            sessionStripe.ID,
             referencePaiement,
         )
 
@@ -263,6 +294,12 @@ func (s *Serveur) gererWebhookStripe(
     // Session Stripe expirée.
     case "checkout.session.expired":
 
+        // Une ancienne session (remplacée par « Payer » sur la page de paiement) expire sans
+        // annuler la commande : seule l'expiration de la session en cours compte.
+        if !s.estSessionEnCours(commandeID, sessionStripe.ID) {
+            w.WriteHeader(http.StatusOK)
+            return
+        }
         err := s.annulerCommande(
             commandeID,
             "expiree",
@@ -286,6 +323,10 @@ func (s *Serveur) gererWebhookStripe(
     // Paiement asynchrone échoué.
     case "checkout.session.async_payment_failed":
 
+        if !s.estSessionEnCours(commandeID, sessionStripe.ID) {
+            w.WriteHeader(http.StatusOK)
+            return
+        }
         err := s.annulerCommande(
             commandeID,
             "annulee",
@@ -311,4 +352,14 @@ func (s *Serveur) gererWebhookStripe(
         w.WriteHeader(http.StatusOK)
         return
     }
+}
+
+// estSessionEnCours indique si sessionID est la session Stripe actuellement enregistrée pour
+// la commande (commandes.reference_externe), c'est-à-dire la seule encore payable.
+func (s *Serveur) estSessionEnCours(commandeID int, sessionID string) bool {
+    var enCours sql.NullString
+    if err := s.db.QueryRow("SELECT reference_externe FROM commandes WHERE id = $1", commandeID).Scan(&enCours); err != nil {
+        return false
+    }
+    return enCours.Valid && enCours.String != "" && enCours.String == sessionID
 }

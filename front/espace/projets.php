@@ -1,7 +1,17 @@
 <?php
-// Mes projets d'upcycling (particuliers et professionnels) : créer un projet, documenter ses étapes avec des
-// photos (avant, pendant, après), le partager dans la galerie publique /projets, et, pour un professionnel,
-// le mettre en avant avec une campagne (Contrats & facturation).
+/**
+ * Mes projets d'upcycling (particuliers et professionnels).
+ *
+ * Créer un projet, documenter ses étapes avec des photos (avant, pendant, après), le partager dans la galerie
+ * publique /projets, et, pour un professionnel, le mettre en avant avec une campagne (Contrats & facturation).
+ * Les photos sont réduites dans le navigateur avant l'envoi ; celles d'un projet privé sont chargées avec le jeton.
+ *
+ * Rôles autorisés : particulier, professionnel.
+ * Le contrôle du rôle dans le navigateur vient de espace/inclus/espace.php ; l'API vérifie aussi le rôle.
+ * Feuille de style supplémentaire : projets.css.
+ *
+ * @see js/projets.js
+ */
 require "inclus/espace.php";
 $titrePage = "nav.mes_projets";
 $feuillesStyle[] = "../assets/css/projets.css";

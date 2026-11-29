@@ -6,6 +6,12 @@ import (
 	"slices"
 )
 
+// Fragments SQL partagés par le reporting des acteurs.
+//
+// filtreActeurs restreint aux acteurs de la plateforme, c'est-à-dire aux comptes particuliers
+// et professionnels (les salariés et administrateurs ne sont pas comptés) ; il attend l'alias u
+// pour utilisateurs et r pour roles. filtrePeriodeDemandes garde les demandes de la période
+// ($1 = début, $2 = fin incluse) dans la vue vue_demandes_acteurs, d'alias d.
 const (
 	filtreActeurs = `FROM utilisateurs u
 		JOIN roles r ON r.id = u.role_id
@@ -13,6 +19,10 @@ const (
 	filtrePeriodeDemandes = `d.date_demande >= $1::timestamp AND d.date_demande < $2::timestamp + interval '1 day'`
 )
 
+// Libellés attendus dans chaque répartition du reporting, dans l'ordre d'affichage. Ils sont
+// toujours renvoyés, même à zéro, pour que les graphiques gardent les mêmes catégories
+// (voir [Serveur.compterParLibelle]). sitesReporting reprend les sites rendus par la fonction
+// SQL normaliser_site.
 var (
 	rolesActeurs       = []string{roleParticulier, roleProfessionnel}
 	statutsUtilisateur = []string{"actif", "suspendu"}
@@ -21,11 +31,15 @@ var (
 	sitesReporting     = []string{"Paris 10e", "Paris 11e", "Paris 13e", "Paris 16e", "Bourg-la-Reine", "Ivry", "Montreuil"}
 )
 
+// Comptage est une barre d'un graphique de répartition : un libellé et un nombre.
 type Comptage struct {
 	Libelle string `json:"libelle"`
 	Nombre  int    `json:"nombre"`
 }
 
+// TotauxActeurs contient les chiffres clés des acteurs : totaux actuels, inscrits pendant la
+// période (NouveauxPeriode) et acteurs ayant fait au moins une demande pendant la période
+// (ActifsPeriode).
 type TotauxActeurs struct {
 	Acteurs         int `json:"acteurs"`
 	Particuliers    int `json:"particuliers"`
@@ -34,18 +48,22 @@ type TotauxActeurs struct {
 	ActifsPeriode   int `json:"actifs_periode"`
 }
 
+// NouveauxMois donne le nombre de nouveaux particuliers et professionnels d'un mois (AAAA-MM).
 type NouveauxMois struct {
 	Mois           string `json:"mois"`
 	Particuliers   int    `json:"particuliers"`
 	Professionnels int    `json:"professionnels"`
 }
 
+// ActiviteSite donne, pour un site, le nombre de demandes de la période et le nombre
+// d'acteurs distincts qui les ont faites.
 type ActiviteSite struct {
 	Site     string `json:"site"`
 	Demandes int    `json:"demandes"`
 	Acteurs  int    `json:"acteurs"`
 }
 
+// ReportingActeurs est la réponse de GET /api/admin/reporting/acteurs.
 type ReportingActeurs struct {
 	Debut             string         `json:"debut"`
 	Fin               string         `json:"fin"`
@@ -58,6 +76,9 @@ type ReportingActeurs struct {
 	ActiviteParSite   []ActiviteSite `json:"activite_par_site"`
 }
 
+// compterParLibelle exécute une requête qui renvoie des couples (libellé, nombre) et range le
+// résultat dans l'ordre de libelles, en ajoutant à zéro les libellés absents. Les libellés
+// inattendus renvoyés par la base sont gardés à la fin plutôt que perdus.
 func (s *Serveur) compterParLibelle(libelles []string, requete string, args ...any) ([]Comptage, error) {
 	lignes, err := s.db.Query(requete, args...)
 	if err != nil {
@@ -88,6 +109,14 @@ func (s *Serveur) compterParLibelle(libelles []string, requete string, args ...a
 	return append(resultat, autres...), nil
 }
 
+// gererReportingActeurs traite GET /api/admin/reporting/acteurs?debut=&fin=, réservée aux
+// administrateurs.
+//
+// Elle renvoie les totaux, les répartitions par rôle, statut, abonnement (professionnels
+// seulement) et tranche d'upcycling score, les nouveaux inscrits mois par mois et l'activité
+// par site. Les répartitions décrivent la situation actuelle ; seuls les nouveaux inscrits,
+// les acteurs actifs et l'activité par site dépendent de la période. Renvoie 400 si une
+// date est invalide.
 func (s *Serveur) gererReportingActeurs(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.exigerRole(w, r, roleAdministrateur); !ok {
 		return
@@ -157,6 +186,8 @@ func (s *Serveur) gererReportingActeurs(w http.ResponseWriter, r *http.Request) 
 	envoyerJSON(w, http.StatusOK, reporting)
 }
 
+// nouveauxActeursParMois compte les nouveaux particuliers et professionnels de chaque mois de
+// la période, y compris les mois sans inscription (generate_series et LEFT JOIN).
 func (s *Serveur) nouveauxActeursParMois(debut, fin string) ([]NouveauxMois, error) {
 	lignes, err := s.db.Query(`
 		SELECT to_char(m.debut, 'YYYY-MM'),
@@ -184,6 +215,9 @@ func (s *Serveur) nouveauxActeursParMois(debut, fin string) ([]NouveauxMois, err
 	return mois, lignes.Err()
 }
 
+// activiteParSite compte les demandes de la période (inscriptions, dépôts, achats…) par site,
+// dans l'ordre de [sitesReporting] avec les sites sans demande à zéro, puis la ligne « autre »
+// s'il y a des demandes dont le lieu n'a pas été reconnu.
 func (s *Serveur) activiteParSite(debut, fin string) ([]ActiviteSite, error) {
 	lignes, err := s.db.Query(`
 		SELECT d.site, count(*), count(DISTINCT d.utilisateur_id)
@@ -225,6 +259,15 @@ func (s *Serveur) activiteParSite(debut, fin string) ([]ActiviteSite, error) {
 	return sites, nil
 }
 
+// ctePrestations est le début commun (clause WITH) des requêtes du reporting des prestations.
+// Ses paramètres sont $1 = début, $2 = fin incluse, $3 = type d'offre (chaîne vide pour tous).
+//
+//   - o : les formations, ateliers et événements publiés ou terminés, réunis en une seule liste ;
+//   - ins : les inscriptions à ces offres faites pendant la période ;
+//   - participants : le nombre d'inscriptions de chaque personne à chaque prestation.
+//
+// Une prestation est identifiée par son type et son titre : les sessions d'un même atelier
+// (même titre, dates différentes) sont regroupées, ce qui permet de repérer les réinscriptions.
 const ctePrestations = `
 	WITH o AS (
 		SELECT * FROM (
@@ -248,8 +291,16 @@ const ctePrestations = `
 		GROUP BY type, titre, utilisateur_id
 	)`
 
+// typesPrestation liste les types d'offre acceptés par le filtre type du reporting.
 var typesPrestation = []string{"formation", "atelier", "evenement"}
 
+// StatsPrestation regroupe les indicateurs d'une prestation, d'un type d'offre ou de
+// l'ensemble : sessions de la période, inscriptions, participants distincts, réinscrits
+// (participants inscrits au moins deux fois), places, chiffre d'affaires et les taux qui en
+// découlent (nuls quand le dénominateur vaut zéro).
+//
+// inscritsSessions, non exporté, compte les inscrits des sessions qui ont un nombre de places
+// (les formations) : c'est le numérateur du taux de remplissage.
 type StatsPrestation struct {
 	Type              string   `json:"type"`
 	Titre             string   `json:"titre,omitempty"`
@@ -264,6 +315,7 @@ type StatsPrestation struct {
 	inscritsSessions  int
 }
 
+// MoisPrestations donne le nombre d'inscriptions de chaque type d'offre pour un mois (AAAA-MM).
 type MoisPrestations struct {
 	Mois      string `json:"mois"`
 	Formation int    `json:"formation"`
@@ -271,6 +323,7 @@ type MoisPrestations struct {
 	Evenement int    `json:"evenement"`
 }
 
+// ReportingPrestations est la réponse de GET /api/admin/reporting/prestations.
 type ReportingPrestations struct {
 	Debut       string            `json:"debut"`
 	Fin         string            `json:"fin"`
@@ -281,6 +334,8 @@ type ReportingPrestations struct {
 	Prestations []StatsPrestation `json:"prestations"`
 }
 
+// pourcentage renvoie partie / total en pourcentage arrondi à une décimale, ou nil si total
+// vaut zéro (le taux n'a alors pas de sens et le front affiche un tiret).
 func pourcentage(partie, total int) *float64 {
 	if total == 0 {
 		return nil
@@ -289,12 +344,21 @@ func pourcentage(partie, total int) *float64 {
 	return &valeur
 }
 
+// calculerTaux arrondit le chiffre d'affaires au centime et calcule les taux de réinscription
+// et de remplissage à partir des compteurs déjà remplis.
 func (p *StatsPrestation) calculerTaux() {
 	p.ChiffreAffaires = arrondirCentimes(p.ChiffreAffaires)
 	p.TauxReinscription = pourcentage(p.Reinscrits, p.Participants)
 	p.TauxRemplissage = pourcentage(p.inscritsSessions, p.Places)
 }
 
+// gererReportingPrestations traite GET /api/admin/reporting/prestations?debut=&fin=&type=,
+// réservée aux administrateurs. Renvoie 400 si une date ou le type est invalide.
+//
+// Les sessions, places et chiffre d'affaires par type et au total sont des sommes des lignes
+// par prestation. Les participants et réinscrits, eux, sont recomptés par
+// [Serveur.frequentationParType] : une même personne inscrite à deux prestations ne doit
+// compter qu'une fois dans le total.
 func (s *Serveur) gererReportingPrestations(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.exigerRole(w, r, roleAdministrateur); !ok {
 		return
@@ -359,6 +423,13 @@ func (s *Serveur) gererReportingPrestations(w http.ResponseWriter, r *http.Reque
 	envoyerJSON(w, http.StatusOK, reporting)
 }
 
+// statsParPrestation calcule les indicateurs de chaque prestation (type et titre), triées
+// par nombre d'inscriptions décroissant.
+//
+// Les sessions et places portent sur les offres qui commencent pendant la période ; la
+// fréquentation sur les inscriptions faites pendant la période ; le chiffre d'affaires sur
+// les paiements réussis de la période rattachés à l'offre. Une prestation sans session ni
+// inscription sur la période n'apparaît pas.
 func (s *Serveur) statsParPrestation(debut, fin, typeOffre string) ([]StatsPrestation, error) {
 	lignes, err := s.db.Query(ctePrestations+`,
 		sessions AS (
@@ -414,6 +485,9 @@ func (s *Serveur) statsParPrestation(debut, fin, typeOffre string) ([]StatsPrest
 	return prestations, lignes.Err()
 }
 
+// frequentationParType remplit les inscriptions, participants distincts et réinscrits de
+// chaque type d'offre et du total, en une requête grâce à GROUPING SETS : la ligne de type
+// vide est celle du total.
 func (s *Serveur) frequentationParType(debut, fin, typeOffre string, parType map[string]*StatsPrestation, totaux *StatsPrestation) error {
 	lignes, err := s.db.Query(ctePrestations+`
 		SELECT COALESCE(type, ''), COALESCE(sum(nb), 0), count(DISTINCT utilisateur_id),
@@ -442,6 +516,8 @@ func (s *Serveur) frequentationParType(debut, fin, typeOffre string, parType map
 	return lignes.Err()
 }
 
+// inscriptionsParMois compte les inscriptions de la période mois par mois et par type d'offre,
+// y compris les mois sans inscription.
 func (s *Serveur) inscriptionsParMois(debut, fin, typeOffre string) ([]MoisPrestations, error) {
 	lignes, err := s.db.Query(ctePrestations+`
 		SELECT to_char(m.debut, 'YYYY-MM'),
