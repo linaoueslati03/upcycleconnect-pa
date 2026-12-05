@@ -3,12 +3,13 @@
  * Événements organisés par le salarié connecté.
  *
  * Même fonctionnement que la page des ateliers : liste filtrée par statut, création et modification (brouillon
- * ou soumission à validation), suppression, et « Valider » réservé par l'API à un salarié responsable.
+ * ou soumission à validation), suppression. Un événement en attente est publié par un administrateur (page admin
+ * Validations) : le salarié ne peut pas le valider lui-même.
  * L'adresse evenements?modifier=12 (lien du planning) ouvre directement le formulaire de modification.
  *
  * Rôles autorisés : salarié.
  * Le contrôle du rôle dans le navigateur vient de espace/inclus/espace.php ; l'API vérifie aussi le rôle.
- * Données : GET et POST /api/evenements, PUT et DELETE /api/evenements/{id}, POST /api/evenements/{id}/valider.
+ * Données : GET et POST /api/evenements, PUT et DELETE /api/evenements/{id}.
  *
  * @see js/evenements.js
  */
@@ -54,7 +55,6 @@ $titrePage = "salaries.evenements.titre";
                         {{ formaterStatut(evenement.statut) }}
                     </span>
                     <button class="btn-modifier" @click="modifierEvenement(evenement.id)">{{ $t('commun.modifier') }}</button>
-                    <button v-if="evenement.statut === 'en_attente'" class="btn-modifier" @click="valider(evenement.id)">{{ $t('commun.valider') }}</button>
                     <button class="btn-modifier" @click="supprimer(evenement.id)">{{ $t('commun.supprimer') }}</button>
                 </div>
             </div>

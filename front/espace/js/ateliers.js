@@ -1,11 +1,10 @@
 /**
  * @file Application Vue de la page « Ateliers » (espace/ateliers.php), réservée aux salariés :
  * liste des ateliers filtrable par statut, création et modification (brouillon ou envoi en validation),
- * validation par un responsable et suppression.
+ * et suppression. La publication est faite par un administrateur (page admin Validations), jamais par le salarié.
  * L'adresse /espace/ateliers?modifier=12 (lien du planning) ouvre directement le formulaire de modification.
  * Routes API appelées : GET /api/ateliers (tous les statuts pour un salarié), GET /api/ateliers/{id},
- * POST /api/ateliers, PUT et DELETE /api/ateliers/{id},
- * POST /api/ateliers/{id}/valider (responsable seulement, sinon 403).
+ * POST /api/ateliers, PUT et DELETE /api/ateliers/{id}.
  */
 
 /**
@@ -157,21 +156,6 @@ demarrerApp({
             this.chargerAteliers();
         },
 
-        /**
-         * Publie un atelier en attente de validation. Réservé à un salarié responsable :
-         * l'API refuse les autres (403) et le message d'erreur est alors affiché.
-         * @async
-         * @param {number} id - Identifiant de l'atelier.
-         * @returns {Promise<void>}
-         */
-        async valider(id) {
-            const reponse = await appelerApi(`/ateliers/${id}/valider`, { method: "POST" });
-            if (!reponse.ok) {
-                this.erreur = (await reponse.json()).erreur;
-                return;
-            }
-            this.chargerAteliers();
-        },
 
         /**
          * Supprime un atelier après confirmation.

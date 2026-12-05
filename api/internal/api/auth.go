@@ -294,8 +294,9 @@ func (s *Serveur) exigerRole(w http.ResponseWriter, r *http.Request, rolesAutori
 // et une ligne dans la table salaries. Les administrateurs ne passent pas ici
 // (voir [Serveur.exigerSalarieOuAdmin]).
 //
-// estResponsable reprend salaries.est_responsable : un responsable peut valider les offres
-// et modifier celles des autres salariés. Si ok vaut false, l'erreur est déjà écrite :
+// estResponsable reprend salaries.est_responsable : un responsable peut modifier les offres
+// des autres salariés (il ne les valide pas : seule la page Validations de l'administrateur
+// publie une offre, voir [Serveur.gererDecisionOffre]). Si ok vaut false, l'erreur est déjà écrite :
 // 401 sans session valide, 403 « réservé aux salariés » pour les autres comptes.
 func (s *Serveur) exigerSalarie(w http.ResponseWriter, r *http.Request) (id int, estResponsable bool, ok bool) {
 	utilisateurID, err := s.utilisateurConnecte(r)
@@ -327,11 +328,11 @@ func (s *Serveur) exigerSalarie(w http.ResponseWriter, r *http.Request) (id int,
 // exigerSalarieOuAdmin ouvre une route aux salariés et aux administrateurs ; elle sert à la
 // gestion des formations, ateliers et événements.
 //
-// Un administrateur passe toujours, sans ligne dans la table salaries, et reçoit peutValider
-// à true : il a les mêmes droits qu'un salarié responsable. Les autres comptes passent par
-// [Serveur.exigerSalarie], qui écrit l'erreur (401 ou 403) et donne peutValider selon
+// Un administrateur passe toujours, sans ligne dans la table salaries, et reçoit estResponsable
+// à true : il peut modifier ou supprimer toutes les offres. Les autres comptes passent par
+// [Serveur.exigerSalarie], qui écrit l'erreur (401 ou 403) et donne estResponsable selon
 // salaries.est_responsable.
-func (s *Serveur) exigerSalarieOuAdmin(w http.ResponseWriter, r *http.Request) (id int, peutValider bool, ok bool) {
+func (s *Serveur) exigerSalarieOuAdmin(w http.ResponseWriter, r *http.Request) (id int, estResponsable bool, ok bool) {
 	utilisateurID, role := s.roleConnecte(r)
 	if role == roleAdministrateur {
 		return utilisateurID, true, true

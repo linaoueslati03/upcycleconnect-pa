@@ -3,13 +3,13 @@
  * Ateliers animés par le salarié connecté.
  *
  * Liste filtrée par statut, création et modification d'un atelier (enregistré en brouillon ou soumis à
- * validation), suppression. Le bouton « Valider » d'un atelier en attente n'aboutit que pour un salarié
- * responsable : l'API répond 403 aux autres. L'adresse ateliers?modifier=12 (lien du planning) ouvre
+ * validation), suppression. Un atelier en attente est publié par un administrateur (page admin Validations) :
+ * le salarié ne peut pas le valider lui-même. L'adresse ateliers?modifier=12 (lien du planning) ouvre
  * directement le formulaire de modification.
  *
  * Rôles autorisés : salarié.
  * Le contrôle du rôle dans le navigateur vient de espace/inclus/espace.php ; l'API vérifie aussi le rôle.
- * Données : GET et POST /api/ateliers, PUT et DELETE /api/ateliers/{id}, POST /api/ateliers/{id}/valider.
+ * Données : GET et POST /api/ateliers, PUT et DELETE /api/ateliers/{id}.
  *
  * @see js/ateliers.js
  */
@@ -55,7 +55,6 @@ $titrePage = "salaries.ateliers.titre";
                         {{ formaterStatut(atelier.statut) }}
                     </span>
                     <button class="btn-modifier" @click="modifierAtelier(atelier.id)">{{ $t('commun.modifier') }}</button>
-                    <button v-if="atelier.statut === 'en_attente'" class="btn-modifier" @click="valider(atelier.id)">{{ $t('commun.valider') }}</button>
                     <button class="btn-modifier" @click="supprimer(atelier.id)">{{ $t('commun.supprimer') }}</button>
                 </div>
             </div>

@@ -1,11 +1,10 @@
 /**
  * @file Application Vue de la page « Formations » (espace/formations.php), réservée aux salariés :
  * liste des formations filtrable par statut, création et modification (brouillon ou envoi en validation),
- * validation par un responsable et suppression.
+ * et suppression. La publication est faite par un administrateur (page admin Validations), jamais par le salarié.
  * L'adresse /espace/formations?modifier=12 ouvre directement le formulaire de modification.
  * Routes API appelées : GET /api/formations (toutes les formations pour un salarié),
- * GET /api/formations/{id}, POST /api/formations, PUT et DELETE /api/formations/{id},
- * POST /api/formations/{id}/valider (responsable seulement, sinon 403).
+ * GET /api/formations/{id}, POST /api/formations, PUT et DELETE /api/formations/{id}.
  */
 
 /**
@@ -219,31 +218,6 @@ demarrerApp({
             }
         },
 
-        /**
-         * Publie une formation en attente de validation. Réservé à un salarié responsable :
-         * l'API refuse les autres (403) et le message d'erreur est alors affiché.
-         * @async
-         * @param {number} id - Identifiant de la formation.
-         * @returns {Promise<void>}
-         */
-        async valider(id) {
-            this.erreur = "";
-
-            try {
-                const reponse = await appelerApi(`/formations/${id}/valider`, {
-                    method: "POST",
-                });
-
-                if (!reponse.ok) {
-                    this.erreur = (await reponse.json()).erreur;
-                    return;
-                }
-
-                await this.chargerFormations();
-            } catch (e) {
-                this.erreur = t("salaries.formations.erreur_chargement");
-            }
-        },
 
         /**
          * Supprime une formation après confirmation.

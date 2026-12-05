@@ -159,14 +159,12 @@ func (s *Serveur) Routes() http.Handler {
 	mux.HandleFunc("POST /api/evenements", s.gererCreationEvenement)
 	mux.HandleFunc("PUT /api/evenements/{id}", s.gererModificationEvenement)
 	mux.HandleFunc("DELETE /api/evenements/{id}", s.gererSuppressionEvenement)
-	mux.HandleFunc("POST /api/evenements/{id}/valider", s.gererValidationEvenement)
 
 	mux.HandleFunc("GET /api/ateliers", s.gererListeAteliers)
 	mux.HandleFunc("GET /api/ateliers/{id}", s.gererDetailAtelier)
 	mux.HandleFunc("POST /api/ateliers", s.gererCreationAtelier)
 	mux.HandleFunc("PUT /api/ateliers/{id}", s.gererModificationAtelier)
 	mux.HandleFunc("DELETE /api/ateliers/{id}", s.gererSuppressionAtelier)
-	mux.HandleFunc("POST /api/ateliers/{id}/valider", s.gererValidationAtelier)
 
 	// Validation des offres et plannings des salariés
 	mux.HandleFunc("GET /api/admin/validations", s.gererListeValidations)
@@ -210,7 +208,6 @@ func (s *Serveur) Routes() http.Handler {
 	mux.HandleFunc("POST /api/formations", s.gererCreationFormation)
 	mux.HandleFunc("PUT /api/formations/{id}", s.gererModificationFormation)
 	mux.HandleFunc("DELETE /api/formations/{id}", s.gererSuppressionFormation)
-	mux.HandleFunc("POST /api/formations/{id}/valider", s.gererValidationFormation)
 
 	// Notifications
 	mux.HandleFunc("POST /api/notifications", s.gererEnvoiNotification)

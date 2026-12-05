@@ -3,12 +3,13 @@
  * Formations proposées par le salarié connecté.
  *
  * Liste filtrée par statut, création et modification d'une formation (dates, lieu, nombre de places, tarif),
- * suppression, et « Valider » réservé par l'API à un salarié responsable. L'adresse formations?modifier=12
- * ouvre directement le formulaire de modification.
+ * suppression. Une formation envoyée en validation est publiée par un administrateur (page admin Validations) :
+ * le salarié ne peut pas la valider lui-même. L'adresse formations?modifier=12 ouvre directement le formulaire
+ * de modification.
  *
  * Rôles autorisés : salarié.
  * Le contrôle du rôle dans le navigateur vient de espace/inclus/espace.php ; l'API vérifie aussi le rôle.
- * Données : GET et POST /api/formations, PUT et DELETE /api/formations/{id}, POST /api/formations/{id}/valider.
+ * Données : GET et POST /api/formations, PUT et DELETE /api/formations/{id}.
  *
  * @see js/formations.js
  */
@@ -92,13 +93,6 @@ $titrePage = "salaries.formations.titre";
                         class="btn-modifier"
                         @click="modifierFormation(formation.id)">
                         {{ $t('commun.modifier') }}
-                    </button>
-
-                    <button
-                        v-if="formation.statut === 'en_attente'"
-                        class="btn-modifier"
-                        @click="valider(formation.id)">
-                        {{ $t('commun.valider') }}
                     </button>
 
                     <button

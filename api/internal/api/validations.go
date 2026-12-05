@@ -97,21 +97,19 @@ func (s *Serveur) gererListeValidations(w http.ResponseWriter, r *http.Request) 
 	envoyerJSON(w, http.StatusOK, offres)
 }
 
-// gererDecisionOffre traite PUT /api/validations/{type}/{id} : un salarié
-// responsable ou un administrateur valide (statut publie) ou refuse (statut
-// refuse, avec motif) une offre en attente. Le créateur de l'offre est notifié ;
-// à la validation, la fiche PDF de l'offre est archivée.
+// gererDecisionOffre traite PUT /api/validations/{type}/{id} : un administrateur
+// valide (statut publie) ou refuse (statut refuse, avec motif) une offre en
+// attente. C'est la seule route qui publie une offre : l'administrateur est le
+// responsable des salariés, donc un salarié ne peut jamais valider une offre,
+// pas même la sienne. Le créateur de l'offre est notifié ; à la validation, la
+// fiche PDF de l'offre est archivée.
 //
-// Réponses : 403 pour un salarié non responsable, 400 si le type, la décision ou
-// le motif sont invalides, 404 si l'offre n'existe pas, 409 si elle n'est plus en
-// attente.
+// Réponses : 401 sans connexion, 403 si l'appelant n'est pas administrateur, 400
+// si le type, la décision ou le motif sont invalides, 404 si l'offre n'existe
+// pas, 409 si elle n'est plus en attente.
 func (s *Serveur) gererDecisionOffre(w http.ResponseWriter, r *http.Request) {
-	validateurID, peutValider, ok := s.exigerSalarieOuAdmin(w, r)
+	validateurID, ok := s.exigerRole(w, r, roleAdministrateur)
 	if !ok {
-		return
-	}
-	if !peutValider {
-		envoyerErreur(w, http.StatusForbidden, "seul un responsable ou un administrateur peut valider une offre")
 		return
 	}
 
