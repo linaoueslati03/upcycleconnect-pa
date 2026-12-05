@@ -3,12 +3,12 @@ package api
 import (
 	"bytes"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"strings"
 	"time"
-	"encoding/json"
 
 	"github.com/go-pdf/fpdf"
 )
@@ -18,14 +18,14 @@ import (
 // DocumentArchive décrit un PDF archivé dans la table documents, sans son contenu. Les
 // champs facultatifs (bénéficiaire, offre, inscription) sont omis du JSON quand ils sont nuls.
 type DocumentArchive struct {
-	ID             int       `json:"id"`
-	TypeDocument   string    `json:"type_document"`
-	Titre          string    `json:"titre"`
-	UtilisateurID  *int      `json:"utilisateur_id,omitempty"`
-	TypeOffre      *string   `json:"type_offre,omitempty"`
-	OffreID        *int      `json:"offre_id,omitempty"`
-	InscriptionID  *int      `json:"inscription_id,omitempty"`
-	DateCreation   time.Time `json:"date_creation"`
+	ID            int       `json:"id"`
+	TypeDocument  string    `json:"type_document"`
+	Titre         string    `json:"titre"`
+	UtilisateurID *int      `json:"utilisateur_id,omitempty"`
+	TypeOffre     *string   `json:"type_offre,omitempty"`
+	OffreID       *int      `json:"offre_id,omitempty"`
+	InscriptionID *int      `json:"inscription_id,omitempty"`
+	DateCreation  time.Time `json:"date_creation"`
 }
 
 // genererPDF produit un PDF A4 d'une page avec un titre centré, une ligne de texte par
@@ -199,10 +199,10 @@ func (s *Serveur) gererCreationFicheOffrePDF(
 
 	// La réponse indique l'identifiant du PDF archivé.
 	envoyerJSON(w, http.StatusCreated, map[string]any{
-		"id":       documentID,
-		"titre":    titre,
-		"pdf":      "/api/documents/" + fmt.Sprint(documentID) + "/pdf",
-		"message":  "PDF généré et archivé",
+		"id":      documentID,
+		"titre":   titre,
+		"pdf":     "/api/documents/" + fmt.Sprint(documentID) + "/pdf",
+		"message": "PDF généré et archivé",
 	})
 }
 

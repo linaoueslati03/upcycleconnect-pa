@@ -143,6 +143,13 @@ func (s *Serveur) gererLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Trop d'échecs récents pour cet e-mail : on refuse sans même vérifier le mot de passe.
+	email := normaliserEmail(creds.Email)
+	if connexionBloquee(email) {
+		envoyerErreur(w, http.StatusTooManyRequests, "trop de tentatives de connexion, réessayez dans 15 minutes")
+		return
+	}
+
 	var utilisateurID int
 	var hash, role, langue, statut string
 	var doitChangerMotDePasse bool
@@ -152,10 +159,11 @@ func (s *Serveur) gererLogin(w http.ResponseWriter, r *http.Request) {
 		JOIN roles r ON r.id = u.role_id
 		LEFT JOIN langues l ON l.id = u.langue_preferee_id
 		WHERE lower(u.email) = $1`,
-		normaliserEmail(creds.Email),
+		email,
 	).Scan(&utilisateurID, &hash, &role, &langue, &statut, &doitChangerMotDePasse)
 
 	if errors.Is(err, sql.ErrNoRows) {
+		noterEchecConnexion(email)
 		envoyerErreur(w, http.StatusUnauthorized, "email ou mot de passe incorrect")
 		return
 	}
@@ -165,9 +173,11 @@ func (s *Serveur) gererLogin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(creds.MotDePasse)) != nil {
+		noterEchecConnexion(email)
 		envoyerErreur(w, http.StatusUnauthorized, "email ou mot de passe incorrect")
 		return
 	}
+	oublierEchecsConnexion(email)
 
 	// Le statut n'est vérifié qu'après le mot de passe : seul le titulaire du compte apprend qu'il est suspendu.
 	if statut == statutSuspendu {
