@@ -5,11 +5,16 @@
  */
 
 /**
- * Adresse de base de l'API Go (port 8081), calculée à partir de l'adresse de la page :
- * « localhost » en développement, l'adresse du serveur une fois déployé, sans rien modifier.
+ * Adresse de base de l'API Go, calculée à partir de l'adresse de la page, sans rien modifier
+ * d'un environnement à l'autre :
+ * - en HTTPS (serveur de production), la page et l'API passent par le même reverse proxy Nginx,
+ *   qui renvoie « /api » vers l'API : on appelle donc « /api » sur la même origine que la page ;
+ * - en HTTP (développement sur localhost), l'API est jointe directement sur son port 8081.
  * @type {string}
  */
-const API_BASE_URL = `${location.protocol}//${location.hostname}:8081/api`;
+const API_BASE_URL = location.protocol === "https:"
+  ? "/api"
+  : `${location.protocol}//${location.hostname}:8081/api`;
 /**
  * Dossier des fichiers de traduction JSON (un fichier par code de langue, ex. fr.json).
  * @type {string}

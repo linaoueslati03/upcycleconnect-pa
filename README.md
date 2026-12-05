@@ -290,6 +290,35 @@ poids et le facteur CO2 du matériau de chaque objet (même calcul que les stati
   même machine (localhost en développement, l'adresse du serveur une fois déployé) ou l'adresse
   `FRONTEND_URL` (`api/internal/middleware/cors.go`).
 
+## Déploiement en production
+
+Le serveur de production (`192.168.100.10`) fait tourner le même `docker compose` qu'en local, derrière
+un **reverse proxy Nginx installé sur la VM**, en HTTPS. C'est la seule porte d'entrée du site :
+
+| Adresse | Renvoyée vers |
+|---|---|
+| https://192.168.100.10/ | le front (conteneur `web`, `127.0.0.1:8082`) |
+| https://192.168.100.10/api | l'API (`127.0.0.1:8081`) |
+
+- **Ports fermés au réseau** : dans `docker-compose.yml`, tous les ports publiés écoutent seulement sur
+  `127.0.0.1` (front 8082, API 8081, Adminer 8080, PostgreSQL 5433). Seuls le proxy Nginx et le
+  service Stripe CLI (`stripe listen --forward-to localhost:8081/api/stripe/webhook`), qui tournent sur
+  la VM, y accèdent. En local, rien ne change : `localhost` fonctionne comme avant.
+- **Adresse de l'API côté front** : `front/assets/js/config.js` appelle `/api` sur la même origine quand
+  la page est en HTTPS (derrière le proxy), et `http://<hôte>:8081/api` en HTTP (développement).
+- **`.env` du serveur** : `FRONTEND_URL=https://192.168.100.10`. C'est l'adresse de retour après un
+  paiement Stripe, et l'origine acceptée par le CORS de l'API.
+- **HTTPS** : il permet aussi les notifications push OneSignal (voir « Notifications »), à condition de
+  déclarer `https://192.168.100.10` dans le tableau de bord OneSignal.
+
+Mise à jour du serveur :
+
+```bash
+git pull origin main
+docker compose exec -T postgres sh /db/migrer.sh   # nouvelles migrations éventuelles
+docker compose up -d --build                       # reconstruit l'API, applique docker-compose.yml et .env
+```
+
 ## Organisation Git
 
 - `main` : version stable, modifiée uniquement par Pull Request

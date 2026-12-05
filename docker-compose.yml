@@ -12,8 +12,11 @@ services:
       POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
       POSTGRES_DB: ${DB_NAME:-upcycleconnect}
     # Port 5433 sur la machine hôte, pour ne pas entrer en conflit avec un PostgreSQL local.
+    # Comme tous les ports publiés ci-dessous, il n'écoute que sur 127.0.0.1 : il reste joignable
+    # depuis la machine elle-même (localhost en développement, reverse proxy Nginx sur le serveur),
+    # mais pas depuis le réseau.
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       # Données persistantes, scripts db/ en lecture seule, et script d'initialisation exécuté
       # par l'image uniquement à la création du volume (migrations puis données de test).
@@ -33,7 +36,7 @@ services:
     container_name: upcycleconnect_adminer
     restart: unless-stopped
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     depends_on:
       - postgres
 
@@ -45,7 +48,7 @@ services:
     command: ["sh", "-c", "a2enmod rewrite >/dev/null && exec apache2-foreground"]
     restart: unless-stopped
     ports:
-      - "8082:80"
+      - "127.0.0.1:8082:80"
     # Identifiant public OneSignal, transmis aux pages pour les notifications push (inclus/onesignal.php).
     environment:
       ONESIGNAL_APP_ID: ${ONESIGNAL_APP_ID:-}
@@ -78,7 +81,7 @@ services:
     volumes:
       - ./front/assets/locales:/traductions
     ports:
-      - "8081:8081"
+      - "127.0.0.1:8081:8081"
     depends_on:
       postgres:
         condition: service_healthy
