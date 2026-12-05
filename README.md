@@ -21,7 +21,8 @@ autour du réemploi d'objets et de matériaux.
 │   └── internal/
 │       ├── api/         # handlers HTTP, un fichier par domaine + routes.go
 │       ├── database/    # connexion PostgreSQL
-│       └── middleware/  # CORS
+│       ├── middleware/  # CORS (front autorisé) et erreurs en JSON
+│       └── ml/          # modèle de prédiction (arbre de décision exporté par sciences/)
 ├── db/
 │   ├── migrations/      # schéma SQL, un fichier numéroté par évolution
 │   ├── seeds/           # données de démonstration
@@ -33,25 +34,31 @@ autour du réemploi d'objets et de matériaux.
 │   ├── admin/           # back-office administrateur
 │   ├── inclus/          # en-tête et menu communs
 │   └── assets/          # css, js, traductions (locales/), images
+├── sciences/            # bloc Sciences : génération des données, dataset, entraînement (hors ligne, voir sciences/README.md)
+├── outils/              # scripts annexes (documents PDF de démonstration)
 ├── docker-compose.yml
 └── .env.example
 ```
 
 ## Lancer le projet
 
-Prérequis : Docker Desktop et PHP 8.
+Prérequis : Docker Desktop.
 
 ```bash
-cp .env.example .env
+cp .env.example .env      # puis compléter les clés (OneSignal, Stripe)
 docker compose up -d --build
-php -S localhost:8000 -t front front/routeur.php
 ```
 
 | Service | URL |
 |---|---|
-| Front | http://localhost:8000 (page de connexion) |
+| Front (conteneur `web`, Apache + PHP) | http://localhost:8082 |
 | API | http://localhost:8081/api/sante |
 | Adminer (base de données) | http://localhost:8080 |
+| PostgreSQL | localhost:5433 |
+
+Après une modification du code Go : `docker compose up -d --build api`. Le front est monté en lecture
+seule dans le conteneur `web` : une modification PHP/JS/CSS est visible tout de suite.
+Sans Docker pour le front, `php -S localhost:8000 -t front front/routeur.php` reste possible.
 
 ## Base de données
 
@@ -124,22 +131,30 @@ dans la liste de `espace.php` avec son libellé, son icône et ses rôles.
 
 Le front utilise la bibliothèque [vue-i18n](https://vue-i18n.intlify.dev/) (v11, chargée par CDN).
 Les textes sont dans un fichier JSON par langue : `front/assets/locales/fr.json`, `en.json`. La liste
-des langues proposées reste en base (table `langues`, liée à la langue préférée de chaque utilisateur).
+des langues proposées est en base (table `langues`, liée à la langue préférée de chaque utilisateur).
 
 Dans un template Vue, un texte s'écrit `{{ $t('nav.mes_annonces') }}`, avec des paramètres
 `{{ $t('accueil.bonjour', { prenom }) }}` ou une valeur par défaut `{{ $t('categorie.' + code, code) }}`.
 Dans le JavaScript, on utilise `t(...)` de la même façon.
 
-Pour ajouter une langue, sans modifier le code :
-
-1. copier `front/assets/locales/fr.json` en `es.json` et traduire les textes ;
-2. déclarer la langue en base :
-
-```sql
-INSERT INTO langues (code, libelle) VALUES ('es', 'Español');
-```
-
+**Ajouter une langue, sans modifier le code** : back-office, page **Langues** (`/admin/langues`).
+L'administrateur crée la langue (code à deux lettres, nom), télécharge `fr.json` comme modèle, le traduit
+et importe le fichier : l'API refuse un fichier auquel il manque des textes (`api/internal/api/langues.go`),
+puis l'enregistre dans `front/assets/locales/`. La langue apparaît alors dans le sélecteur de langue.
 Une clé absente d'une langue s'affiche en français (`fallbackLocale`).
+
+**Textes venant de l'API** : l'API écrit ses messages d'erreur et ses notifications en français. Le front
+les traduit au moment de les afficher, sans rien changer dans le code Go :
+- `appelerApi` (`assets/js/api.js`) remplace le message `{"erreur": "..."}` de toute réponse en erreur par
+  sa traduction, prise dans la section `erreurs_api` du fichier de langue ;
+- la cloche des notifications traduit le titre et le message avec la section `notifications_api`.
+
+Les clés de ces deux sections sont les textes français, dont les parties variables sont remplacées :
+`{n}` pour un nombre, `{t}` pour un titre entre « », `{m}` pour le motif d'un refus (après « Motif : »).
+Exemple : `"Ton annonce « {t} » a été refusée. Motif : {m}": "Your listing \"{t}\" was rejected. Reason: {m}"`.
+Un nouveau message d'erreur s'ajoute dans ces sections de `fr.json` et `en.json` ; sans traduction, il
+s'affiche en français. Les documents PDF (factures, contrats, attestations) restent en français : ce sont
+des documents à valeur légale établis par une entreprise française.
 
 ## Annonces
 
@@ -147,6 +162,7 @@ Une clé absente d'une langue s'affiche en français (`fallbackLocale`).
 - **Photos** : 4 au plus par annonce (`photos_annonce`, migration 032), réduites dans le navigateur, vérifiées par le serveur comme celles des projets (`api/internal/api/photos.go`). Ajouter une photo à une annonce publiée la renvoie en validation ; l'administrateur voit les photos dans la page de validation.
 - **Dons** : « Réserver ce don » (particuliers et professionnels) passe l'annonce en « réservée » avec la personne dans `acheteur_id` ; le donneur est notifié, voit ses coordonnées dans Mes annonces, puis la marque « cédée » ou annule la réservation. L'onglet « **Mes objets** » regroupe ce que la personne a réservé, reçu (don remis) ou acheté, avec la facture d'un achat ; elle est notifiée quand le donneur marque le don « cédé » et quand son achat est confirmé (« Achat confirmé »), le vendeur recevant toujours « Objet vendu ! ». (Une vente reste achetée par une commande, voir « Achats et paiement ».)
 - **Projets potentiels** : 3 au plus par annonce ; les annonces existantes ont reçu une proposition déduite de leur matériau (migration 032), modifiable par leur auteur.
+- **Dépôt et validation** : particuliers et professionnels déposent leurs annonces depuis « Mes annonces » (un professionnel peut ensuite les sponsoriser, page Contrats). Chaque annonce est validée par l'administrateur ; un refus demande un motif, envoyé à l'auteur dans sa notification.
 
 ## Projets d'upcycling
 
@@ -234,6 +250,43 @@ docker run --rm -it stripe/stripe-cli listen --api-key sk_test_... --forward-to 
 - `4242 4242 4242 4242` : paiement accepté (date future, CVC au choix) ;
 - `4000 0000 0000 0002` : carte refusée, la commande n'est pas confirmée ;
 - bouton retour de la page Stripe : la commande est annulée et l'objet est remis en vente.
+
+## Formations, ateliers et événements
+
+- Les salariés proposent les offres (`/espace/formations`, `ateliers`, `evenements`) ; **seul l'administrateur
+  les valide** (back-office, page Validations), avec un motif obligatoire en cas de refus.
+- Le tarif d'une formation est compris entre **20 et 100 € par personne** (annexe du sujet), contrôlé par
+  l'API (`validerFormation`, `formations.go`) et par le formulaire.
+- Un clic sur une offre ouvre sa fiche de détail (composant `assets/js/fiche-offre.js`). Pour le salarié qui
+  l'anime et pour l'administrateur, la fiche affiche la **liste des inscrits**
+  (`GET /api/salaries/offres/{type}/{id}/inscrits`, `planning.go`).
+- Le planning du salarié (`/espace/planning`) regroupe les formations qu'il a créées, les ateliers et les
+  événements qu'il anime.
+
+## Upcycling Score
+
+`/espace/score` (particuliers) : points gagnés (barème dans `score.go`), historique, et impact écologique :
+kg de déchets évités et kg de CO2 évité, calculés sur les dépôts récupérés par un professionnel avec le
+poids et le facteur CO2 du matériau de chaque objet (même calcul que les statistiques des professionnels).
+
+## Notifications
+
+- **Dans le site** : chaque notification métier (inscription, annonce validée ou refusée avec son motif, dépôt,
+  achat, réponse sur le forum…) est enregistrée en base (`notifications_utilisateurs`) et affichée dans la
+  cloche de l'espace. Cela fonctionne partout, sans configuration.
+- **Push OneSignal** : en plus, si `ONESIGNAL_APP_ID` et `ONESIGNAL_REST_API_KEY` sont remplis dans `.env`.
+  Le navigateur n'accepte les notifications push que sur `localhost` ou en HTTPS, et l'adresse du site doit
+  être déclarée dans le tableau de bord OneSignal. L'administrateur envoie des notifications à un groupe
+  depuis le back-office, page Notifications.
+
+## Sécurité
+
+- Mots de passe hachés avec bcrypt ; requêtes SQL paramétrées ; droits vérifiés par l'API sur chaque route.
+- **Limite des tentatives de connexion** : après 5 échecs pour un même e-mail, la connexion à ce compte est
+  bloquée 15 minutes (`limite_connexion.go`).
+- **CORS** : l'API n'accepte que les appels du front d'UpcycleConnect, c'est-à-dire une page servie par la
+  même machine (localhost en développement, l'adresse du serveur une fois déployé) ou l'adresse
+  `FRONTEND_URL` (`api/internal/middleware/cors.go`).
 
 ## Organisation Git
 

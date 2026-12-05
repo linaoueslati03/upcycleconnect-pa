@@ -1,7 +1,7 @@
 /**
  * @file Application Vue de la page « Mon score » (espace/score.php), réservée aux particuliers :
  * affiche l'Upcycling Score, l'historique des points gagnés et le barème.
- * Routes API appelées : GET /api/moi/score, GET /api/moi/score/historique, GET /api/score/bareme.
+ * Routes API appelées : GET /api/moi/score (points, kg de déchets et CO2 évités), GET /api/moi/score/historique, GET /api/score/bareme.
  */
 
 /**
@@ -16,6 +16,9 @@ demarrerApp({
     data() {
         return {
             score: 0,
+            // Impact écologique : kg de déchets évités et kg de CO2 évité (dépôts récupérés).
+            poidsKg: 0,
+            co2Kg: 0,
             historique: [],
             bareme: [],
             erreur: "",
@@ -38,7 +41,10 @@ demarrerApp({
             this.erreur = t("score.erreur_chargement");
             return;
         }
-        this.score = (await reponseScore.json()).upcycling_score;
+        const donneesScore = await reponseScore.json();
+        this.score = donneesScore.upcycling_score;
+        this.poidsKg = donneesScore.poids_kg;
+        this.co2Kg = donneesScore.co2_kg;
         this.historique = await reponseHistorique.json();
         this.bareme = await reponseBareme.json();
     },
@@ -48,5 +54,14 @@ demarrerApp({
      */
     methods: {
         formaterDate,
+
+        /**
+         * Poids arrondi à 0,1 près, écrit dans la langue de l'utilisateur (ex. « 12,5 »).
+         * @param {number} kg - Poids en kilogrammes.
+         * @returns {string}
+         */
+        formaterKg(kg) {
+            return Number(kg).toLocaleString(langueCourante(), { maximumFractionDigits: 1 });
+        },
     },
 });

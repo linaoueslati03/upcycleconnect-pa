@@ -62,8 +62,18 @@ func ajouterPointsScore(ex executeur, utilisateurID int, delta int, motif string
 	return err
 }
 
+// ScoreUtilisateur est le score d'un utilisateur et son impact écologique : poids des objets
+// qu'il a déposés en conteneur et qu'un professionnel a récupérés (déchets évités), et CO2
+// évité, calculé avec le facteur de chaque matériau (le même calcul que pour les professionnels,
+// voir pro.go). Les dépôts sans poids ne comptent pas dans ces deux totaux.
+type ScoreUtilisateur struct {
+	UpcyclingScore int     `json:"upcycling_score"`
+	PoidsKg        float64 `json:"poids_kg"`
+	Co2Kg          float64 `json:"co2_kg"`
+}
+
 // gererMonScore traite GET /api/moi/score, réservée à un utilisateur connecté :
-// elle renvoie son total {"upcycling_score": n}, ou 401 sans session valide.
+// elle renvoie son [ScoreUtilisateur], ou 401 sans session valide.
 func (s *Serveur) gererMonScore(w http.ResponseWriter, r *http.Request) {
 	utilisateurID, err := s.utilisateurConnecte(r)
 	if err != nil {
@@ -71,14 +81,23 @@ func (s *Serveur) gererMonScore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var score int
-	err = s.db.QueryRow("SELECT upcycling_score FROM utilisateurs WHERE id = $1", utilisateurID).Scan(&score)
+	var score ScoreUtilisateur
+	err = s.db.QueryRow(`
+		SELECT u.upcycling_score,
+		       COALESCE(sum(d.poids_kg), 0),
+		       COALESCE(sum(d.poids_kg * c.co2_evite_par_kg), 0)
+		FROM utilisateurs u
+		LEFT JOIN depots d ON d.utilisateur_id = u.id AND d.statut = 'recuperee'
+		LEFT JOIN categories_materiaux c ON c.id = d.categorie_id
+		WHERE u.id = $1
+		GROUP BY u.id`, utilisateurID,
+	).Scan(&score.UpcyclingScore, &score.PoidsKg, &score.Co2Kg)
 	if err != nil {
 		envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
 		return
 	}
 
-	envoyerJSON(w, http.StatusOK, map[string]int{"upcycling_score": score})
+	envoyerJSON(w, http.StatusOK, score)
 }
 
 // LigneScoreHistorique est une opération de l'historique du score : le nombre de points

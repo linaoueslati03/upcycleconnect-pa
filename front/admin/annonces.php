@@ -79,13 +79,28 @@ $titrePage = "admin.annonces.titre";
                             <td>
                                 <template v-if="a.statut === 'en_attente'">
                                     <button class="lien-action" @click="decider(a.id, 'valider')">{{ $t('commun.valider') }}</button>
-                                    <button class="lien-action lien-supprimer" @click="decider(a.id, 'refuser')">{{ $t('commun.refuser') }}</button>
+                                    <button class="lien-action lien-supprimer" @click="commencerRefus(a)">{{ $t('commun.refuser') }}</button>
                                 </template>
                             </td>
                         </tr>
                     </tbody>
                 </table>
             </section>
+
+            <!-- Fenêtre modale : motif du refus, envoyé à l'auteur dans sa notification -->
+            <fenetre-modale :ouverte="refus.ouvert" :titre="$t('commun.refuser') + (refus.annonce ? ' · ' + refus.annonce.titre : '')" @fermer="refus.ouvert = false">
+                <form @submit.prevent="decider(refus.annonce.id, 'refuser')">
+                    <div class="form-group">
+                        <label for="motif-refus">{{ $t('admin.validations.motif_refus') }}</label>
+                        <input id="motif-refus" type="text" v-model="refus.motif" required>
+                    </div>
+                    <p v-if="erreur" class="erreur">{{ erreur }}</p>
+                    <div class="form-buttons">
+                        <button type="submit" class="button-submit bouton-refus">{{ $t('admin.validations.confirmer_refus') }}</button>
+                        <button type="button" class="button-draft" @click="refus.ouvert = false">{{ $t('commun.annuler') }}</button>
+                    </div>
+                </form>
+            </fenetre-modale>
 
         </main>
     </div>

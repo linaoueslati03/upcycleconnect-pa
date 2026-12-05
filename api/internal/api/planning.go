@@ -3,6 +3,7 @@ package api
 import (
 	"database/sql"
 	"net/http"
+	"strconv"
 	"time"
 )
 
@@ -96,8 +97,8 @@ type EntreePlanningSalarie struct {
 
 // gererPlanningSalarie traite GET /api/salaries/planning (salarié uniquement) :
 // elle renvoie, triés par date de début, les événements que le salarié a créés
-// ou auxquels il est affecté, et les ateliers qu'il a créés, dont il est
-// responsable ou intervenant.
+// ou auxquels il est affecté, les ateliers qu'il a créés, dont il est
+// responsable ou intervenant, et les formations qu'il a créées.
 func (s *Serveur) gererPlanningSalarie(w http.ResponseWriter, r *http.Request) {
 	salarieID, _, ok := s.exigerSalarie(w, r)
 	if !ok {
@@ -114,6 +115,10 @@ func (s *Serveur) gererPlanningSalarie(w http.ResponseWriter, r *http.Request) {
 		FROM ateliers a
 		WHERE a.createur_id = $1 OR a.responsable_id = $1
 		   OR a.id IN (SELECT atelier_id FROM atelier_intervenant WHERE salarie_id = $1)
+		UNION ALL
+		SELECT 'formation', f.id, f.titre, f.date_debut, f.date_fin, f.lieu, f.statut
+		FROM formations f
+		WHERE f.createur_id = $1
 		ORDER BY 4`, salarieID)
 	if err != nil {
 		envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
@@ -201,4 +206,75 @@ func (s *Serveur) gererPlanningsAdmin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	envoyerJSON(w, http.StatusOK, plannings)
+}
+
+// Inscrit est une personne inscrite à une formation, un atelier ou un événement.
+type Inscrit struct {
+	Nom             string    `json:"nom"`
+	Prenom          string    `json:"prenom"`
+	Email           string    `json:"email"`
+	DateInscription time.Time `json:"date_inscription"`
+	StatutPaiement  string    `json:"statut_paiement"`
+}
+
+// gererInscritsOffre traite GET /api/salaries/offres/{type}/{id}/inscrits : la liste des inscrits
+// d'une formation, d'un atelier ou d'un événement. Un salarié ne voit que les offres qu'il anime
+// (les mêmes que dans son planning) ; l'administrateur les voit toutes.
+func (s *Serveur) gererInscritsOffre(w http.ResponseWriter, r *http.Request) {
+	utilisateurID, ok := s.exigerRole(w, r, roleSalarie, roleAdministrateur)
+	if !ok {
+		return
+	}
+	_, role := s.roleConnecte(r)
+	typeOffre := r.PathValue("type")
+	offreID, err := strconv.Atoi(r.PathValue("id"))
+	if err != nil || (typeOffre != "formation" && typeOffre != "atelier" && typeOffre != "evenement") {
+		envoyerErreur(w, http.StatusBadRequest, "offre invalide")
+		return
+	}
+
+	// Le salarié doit animer l'offre : créateur, responsable ou intervenant de l'atelier,
+	// créateur ou salarié affecté à l'événement, créateur de la formation.
+	if role == roleSalarie {
+		var anime bool
+		err := s.db.QueryRow(`
+			SELECT CASE $1
+				WHEN 'formation' THEN EXISTS (SELECT 1 FROM formations WHERE id = $2 AND createur_id = $3)
+				WHEN 'atelier' THEN EXISTS (SELECT 1 FROM ateliers WHERE id = $2 AND (createur_id = $3 OR responsable_id = $3))
+					OR EXISTS (SELECT 1 FROM atelier_intervenant WHERE atelier_id = $2 AND salarie_id = $3)
+				ELSE EXISTS (SELECT 1 FROM evenements WHERE id = $2 AND createur_id = $3)
+					OR EXISTS (SELECT 1 FROM evenement_salarie WHERE evenement_id = $2 AND salarie_id = $3)
+			END`, typeOffre, offreID, utilisateurID).Scan(&anime)
+		if err != nil {
+			envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
+			return
+		}
+		if !anime {
+			envoyerErreur(w, http.StatusForbidden, "vous n'animez pas cette offre")
+			return
+		}
+	}
+
+	lignes, err := s.db.Query(`
+		SELECT u.nom, u.prenom, u.email, i.date_inscription, i.statut_paiement
+		FROM inscriptions i
+		JOIN utilisateurs u ON u.id = i.utilisateur_id
+		WHERE i.type_offre = $1 AND i.offre_id = $2
+		ORDER BY u.nom, u.prenom`, typeOffre, offreID)
+	if err != nil {
+		envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
+		return
+	}
+	defer lignes.Close()
+
+	inscrits := make([]Inscrit, 0)
+	for lignes.Next() {
+		var i Inscrit
+		if err := lignes.Scan(&i.Nom, &i.Prenom, &i.Email, &i.DateInscription, &i.StatutPaiement); err != nil {
+			envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
+			return
+		}
+		inscrits = append(inscrits, i)
+	}
+	envoyerJSON(w, http.StatusOK, inscrits)
 }

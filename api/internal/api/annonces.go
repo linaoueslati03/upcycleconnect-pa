@@ -1028,7 +1028,8 @@ func (s *Serveur) gererValidationAnnonce(w http.ResponseWriter, r *http.Request)
 }
 
 // gererRefusAnnonce traite POST /api/annonces/{id}/refuser, réservée aux administrateurs :
-// l'annonce en attente est refusée (voir [Serveur.deciderAnnonce]).
+// l'annonce en attente est refusée (voir [Serveur.deciderAnnonce]). Le corps contient le
+// motif du refus, obligatoire, transmis à l'auteur dans sa notification : {"motif": "..."}.
 func (s *Serveur) gererRefusAnnonce(w http.ResponseWriter, r *http.Request) {
 	s.deciderAnnonce(w, r, "refusee")
 }
@@ -1046,6 +1047,17 @@ func (s *Serveur) deciderAnnonce(w http.ResponseWriter, r *http.Request, nouveau
 	if err != nil {
 		envoyerErreur(w, http.StatusBadRequest, "identifiant invalide")
 		return
+	}
+
+	// Un refus doit être motivé : le motif est envoyé à l'auteur pour qu'il corrige son annonce.
+	var entree struct {
+		Motif string `json:"motif"`
+	}
+	if nouveauStatut == "refusee" {
+		if err := json.NewDecoder(r.Body).Decode(&entree); err != nil || strings.TrimSpace(entree.Motif) == "" {
+			envoyerErreur(w, http.StatusBadRequest, "motif obligatoire pour un refus")
+			return
+		}
 	}
 
 	var a Annonce
@@ -1066,7 +1078,8 @@ func (s *Serveur) deciderAnnonce(w http.ResponseWriter, r *http.Request, nouveau
 	if nouveauStatut == "en_ligne" {
 		notifierUtilisateur(a.UtilisateurID, "Annonce publiée !", "Ton annonce « "+a.Titre+" » a été validée et publiée.")
 	} else {
-		notifierUtilisateur(a.UtilisateurID, "Annonce refusée", "Ton annonce « "+a.Titre+" » a été refusée.")
+		notifierUtilisateur(a.UtilisateurID, "Annonce refusée",
+			"Ton annonce « "+a.Titre+" » a été refusée. Motif : "+strings.TrimSpace(entree.Motif))
 	}
 
 	envoyerJSON(w, http.StatusOK, a)

@@ -248,8 +248,8 @@ class Generateur:
                 }
                 if type_offre == "formation":
                     offre["nb_places"] = self.rng.choice([10, 12, 15, 20])
-                    if self.rng.random() > 0.15:
-                        offre["tarif"] = argent(self.rng.randrange(20, 101, 5))
+                    # Tarif de 20 à 100 € par personne, comme le fixe l'annexe du sujet.
+                    offre["tarif"] = argent(self.rng.randrange(20, 101, 5))
                 self.offres[type_offre].append(offre)
                 jour += timedelta(days=intervalle * self.rng.uniform(0.6, 1.4))
             self.dates_offres[type_offre] = [o["date_debut"] for o in self.offres[type_offre]]

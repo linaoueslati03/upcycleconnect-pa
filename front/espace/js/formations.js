@@ -19,7 +19,7 @@ function formationVide() {
         date_fin: "",
         lieu: "",
         nb_places: null,
-        tarif: 0,
+        tarif: 20,
         materiel_necessaire: "",
         statut: "brouillon",
     };

@@ -103,6 +103,9 @@ $titrePage = "salaries.evenements.titre";
                         <option value="Paris 10e">Paris 10e</option>
                         <option value="Paris 11e">Paris 11e</option>
                         <option value="Paris 13e">Paris 13e</option>
+                        <option value="Paris 16e">Paris 16e</option>
+                        <option value="Bourg-la-Reine">Bourg-la-Reine</option>
+                        <option value="Ivry">Ivry</option>
                         <option value="Montreuil">Montreuil</option>
                         <option value="Suisse">{{ $t('site.suisse') }}</option>
                     </select>

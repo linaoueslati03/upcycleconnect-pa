@@ -165,6 +165,72 @@ const i18n = VueI18n.createI18n({
 const { t } = i18n.global;
 
 /**
+ * Textes de l'API à traduire, par code de langue : messages d'erreur (section « erreurs_api » des fichiers
+ * JSON) et notifications (section « notifications_api »). Ils sont gardés à part : leurs clés sont les
+ * textes français eux-mêmes, avec des espaces et de la ponctuation, et ne passent donc pas par vue-i18n
+ * (voir {@link traduireTexteApi}).
+ * @type {Object<string, {erreurs_api: Object<string, string>, notifications_api: Object<string, string>}>}
+ */
+const textesApi = {};
+
+/**
+ * Donne les messages d'une langue à vue-i18n et garde à part la traduction des textes de l'API.
+ * @param {string} code - Code de la langue.
+ * @param {Object} messages - Contenu du fichier JSON de la langue.
+ */
+function enregistrerMessages(code, messages) {
+    i18n.global.setLocaleMessage(code, messages);
+    textesApi[code] = {
+        erreurs_api: messages.erreurs_api || {},
+        notifications_api: messages.notifications_api || {},
+    };
+}
+
+/**
+ * Traduit un texte de l'API (toujours rédigé en français) dans la langue de l'utilisateur.
+ * Les parties variables sont mises de côté pour trouver la traduction, puis remises à leur place :
+ * le motif d'un refus (après « Motif : ») devient {m}, chaque titre entre guillemets « … » devient {t}
+ * et chaque nombre devient {n}. Exemple : « Ton annonce « Chaise » a été refusée. Motif : photo floue »
+ * est cherché sous « Ton annonce « {t} » a été refusée. Motif : {m} ». Un texte sans traduction est
+ * renvoyé tel quel.
+ * @param {string} section - « erreurs_api » ou « notifications_api ».
+ * @param {string} texte - Texte renvoyé par l'API.
+ * @returns {string} Le texte traduit.
+ */
+function traduireTexteApi(section, texte) {
+    if (!texte) {
+        return texte;
+    }
+    const variables = { m: [], t: [], n: [] };
+    let cle = texte.replace(/Motif : (.*)$/s, (tout, motif) => {
+        variables.m.push(motif);
+        return "Motif : {m}";
+    });
+    cle = cle.replace(/« ([^»]*) »/g, (tout, titre) => {
+        variables.t.push(titre);
+        return "« {t} »";
+    });
+    cle = cle.replace(/\d+/g, (nombre) => {
+        variables.n.push(nombre);
+        return "{n}";
+    });
+    const traduction = ((textesApi[langueCourante()] || {})[section] || {})[cle];
+    if (!traduction) {
+        return texte;
+    }
+    return traduction.replace(/\{([mtn])\}/g, (tout, type) => variables[type].shift() ?? "");
+}
+
+/**
+ * Traduit un message d'erreur renvoyé par l'API (voir {@link traduireTexteApi}).
+ * @param {string} message - Message de l'API, ex. « 4 photos au plus par annonce ».
+ * @returns {string} Le message traduit, ex. « 4 photos at most per listing ».
+ */
+function traduireErreurApi(message) {
+    return traduireTexteApi("erreurs_api", message);
+}
+
+/**
  * Lit les traductions d'une langue gardées dans localStorage lors d'une visite précédente.
  * @param {string} code - Code de la langue.
  * @returns {?Object} Les messages, ou null s'ils sont absents ou illisibles.
@@ -192,7 +258,7 @@ async function telechargerMessages(code) {
             return false;
         }
         const messages = await reponse.json();
-        i18n.global.setLocaleMessage(code, messages);
+        enregistrerMessages(code, messages);
         try {
             localStorage.setItem(`traductions_${code}`, JSON.stringify(messages));
         } catch (erreur) {
@@ -215,7 +281,7 @@ async function telechargerMessages(code) {
 async function chargerMessages(code) {
     const enCache = traductionsEnCache(code);
     if (enCache) {
-        i18n.global.setLocaleMessage(code, enCache);
+        enregistrerMessages(code, enCache);
         telechargerMessages(code).then((misAJour) => {
             if (misAJour) {
                 traduireElementsStatiques();
@@ -398,7 +464,8 @@ async function recupererPdf(chemin, { nomFichier = "document.pdf", telecharger =
  * Appelle l'API Go ; tous les scripts du front passent par cette fonction.
  * Ajoute l'en-tête Content-Type JSON et, si l'utilisateur est connecté, son jeton dans l'en-tête Authorization.
  * Si l'API répond 401 alors qu'un jeton était envoyé (session expirée ou révoquée), la session locale est
- * effacée et l'utilisateur renvoyé vers la page de connexion.
+ * effacée et l'utilisateur renvoyé vers la page de connexion. Le message d'une réponse en erreur est traduit
+ * (voir {@link traduireErreurApi}).
  * Attention : les en-têtes éventuellement passés dans options.headers sont remplacés par ceux-ci.
  * @async
  * @param {string} chemin - Route de l'API sans le préfixe /api (ex. « /annonces »).
@@ -418,7 +485,31 @@ async function appelerApi(chemin, options = {}) {
         oublierConnexion();
         window.location.href = PAGE_CONNEXION;
     }
-    return reponse;
+    return traduireReponse(reponse);
+}
+
+/**
+ * Si la réponse est une erreur, traduit son message {"erreur": "..."} dans la langue de l'utilisateur,
+ * pour que toutes les pages affichent l'erreur traduite sans rien changer de leur côté.
+ * Le corps d'une réponse ne se lit qu'une fois : on renvoie donc une nouvelle réponse identique,
+ * avec le message traduit.
+ * @async
+ * @param {Response} reponse - Réponse de l'API.
+ * @returns {Promise<Response>} La même réponse, ou une copie dont le message d'erreur est traduit.
+ */
+async function traduireReponse(reponse) {
+    if (reponse.ok || !(reponse.headers.get("Content-Type") || "").includes("application/json")) {
+        return reponse;
+    }
+    const donnees = await reponse.json().catch(() => null);
+    if (donnees && typeof donnees.erreur === "string") {
+        donnees.erreur = traduireErreurApi(donnees.erreur);
+    }
+    return new Response(JSON.stringify(donnees), {
+        status: reponse.status,
+        statusText: reponse.statusText,
+        headers: reponse.headers,
+    });
 }
 
 /**

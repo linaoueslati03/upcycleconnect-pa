@@ -6,6 +6,8 @@
  * La fenêtre est ouverte tant que « offre » n'est pas null. L'objet doit contenir le champ « type »
  * (formation, atelier ou evenement) ; les autres champs sont ceux renvoyés par l'API et ne sont affichés
  * que s'ils existent. Le contenu placé entre les balises (boutons d'action) s'affiche en bas de la fiche.
+ * Pour le salarié qui anime l'offre et pour l'administrateur, la fiche affiche aussi la liste des inscrits
+ * (GET /api/salaries/offres/{type}/{id}/inscrits) ; elle reste cachée si l'API refuse l'accès.
  */
 
 /**
@@ -39,6 +41,20 @@ const FicheOffre = {
 
     /** Événement « fermer » : le parent remet sa variable à null. */
     emits: ["fermer"],
+
+    data() {
+        return {
+            /** @type {?Array<Object>} Inscrits de l'offre, ou null si la liste n'est pas visible. */
+            inscrits: null,
+        };
+    },
+
+    watch: {
+        /** À chaque ouverture d'une fiche, recharge la liste des inscrits. */
+        offre() {
+            this.chargerInscrits();
+        },
+    },
 
     template: `
         <fenetre-modale :ouverte="offre !== null" :titre="offre ? offre.titre : ''" @fermer="$emit('fermer')">
@@ -81,6 +97,18 @@ const FicheOffre = {
                     {{ $t('fiche_offre.motif_refus') }} : {{ offre.motif_refus }}
                 </p>
 
+                <template v-if="inscrits">
+                    <h3>{{ $t('fiche_offre.inscrits') }} ({{ inscrits.length }})</h3>
+                    <p v-if="inscrits.length === 0" class="discret">{{ $t('fiche_offre.aucun_inscrit') }}</p>
+                    <table v-else class="fiche-offre-inscrits">
+                        <tr v-for="i in inscrits" :key="i.email">
+                            <td>{{ i.prenom }} {{ i.nom }}</td>
+                            <td>{{ i.email }}</td>
+                            <td>{{ new Date(i.date_inscription).toLocaleDateString(langueCourante()) }}</td>
+                        </tr>
+                    </table>
+                </template>
+
                 <div class="form-buttons">
                     <slot></slot>
                 </div>
@@ -89,6 +117,23 @@ const FicheOffre = {
     `,
 
     methods: {
+        /**
+         * Charge les inscrits de l'offre ouverte, seulement pour un salarié ou l'administrateur.
+         * Si l'API refuse (salarié qui n'anime pas l'offre), la liste reste cachée.
+         * @async
+         */
+        async chargerInscrits() {
+            this.inscrits = null;
+            const role = roleConnecte();
+            if (!this.offre || (role !== "salarie" && role !== "administrateur")) {
+                return;
+            }
+            const reponse = await appelerApi(`/salaries/offres/${this.offre.type}/${this.offre.id}/inscrits`);
+            if (reponse.ok) {
+                this.inscrits = await reponse.json();
+            }
+        },
+
         /**
          * Date et heure lisibles dans la langue de l'utilisateur (ex. « mardi 3 mars 2026 à 10:00 »).
          * @param {string} date - Date ISO 8601 renvoyée par l'API.

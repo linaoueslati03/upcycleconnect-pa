@@ -6,7 +6,7 @@
  * voir qui a réservé un don et le marquer comme cédé. Une annonce pas encore validée n'a pas de photo
  * publique : ses photos sont chargées avec le jeton.
  *
- * Rôles autorisés : particulier.
+ * Rôles autorisés : particulier et professionnel (le professionnel peut ensuite sponsoriser ses annonces, voir contrats.php).
  * Le contrôle du rôle dans le navigateur vient de espace/inclus/espace.php ; l'API vérifie aussi le rôle.
  * Feuilles de style supplémentaires : projets.css et annonces.css.
  *

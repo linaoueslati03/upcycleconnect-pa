@@ -34,7 +34,7 @@ $feuillesStyle[] = "../assets/css/annonces.css";
 
             <div class="page-header">
                 <h1>{{ $t('nav.annonces') }}</h1>
-                <a v-if="roleConnecte() === 'particulier'" class="btn-primary" href="mes-annonces">{{ $t('annonces.deposer') }}</a>
+                <a v-if="roleConnecte() === 'particulier' || roleConnecte() === 'professionnel'" class="btn-primary" href="mes-annonces">{{ $t('annonces.deposer') }}</a>
             </div>
 
             <div class="onglets-annonces" role="tablist">

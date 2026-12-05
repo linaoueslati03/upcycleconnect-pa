@@ -103,7 +103,8 @@ func scannerFormation(ligne interface{ Scan(...any) error }, f *Formation) error
 }
 
 // validerFormation contrôle les champs saisis (titre et date de début obligatoires, dates
-// cohérentes, au moins une place, tarif positif) et renvoie un message d'erreur,
+// cohérentes, au moins une place, tarif compris entre 20 et 100 € par personne comme le fixe
+// l'annexe du sujet) et renvoie un message d'erreur,
 // ou une chaîne vide si tout est correct.
 func validerFormation(f FormationEntree) string {
 	if strings.TrimSpace(f.Titre) == "" {
@@ -118,8 +119,8 @@ func validerFormation(f FormationEntree) string {
 	if f.NbPlaces != nil && *f.NbPlaces < 1 {
 		return "nb_places doit être supérieur à zéro"
 	}
-	if f.Tarif < 0 {
-		return "tarif ne peut pas être négatif"
+	if f.Tarif < 20 || f.Tarif > 100 {
+		return "le tarif d'une formation doit être compris entre 20 et 100 € par personne"
 	}
 	return ""
 }

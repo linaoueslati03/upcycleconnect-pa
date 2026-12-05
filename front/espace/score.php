@@ -53,6 +53,15 @@ $titrePage = "nav.score";
                         <p class="chiffre-cle">{{ $t('score.points', { nombre: score }) }}</p>
                     </div>
 
+                    <!-- Impact écologique des dépôts récupérés par un professionnel -->
+                    <div class="carte section">
+                        <span class="discret">{{ $t('score.dechets_evites') }}</span>
+                        <p class="chiffre-cle">{{ formaterKg(poidsKg) }} kg</p>
+                        <span class="discret">{{ $t('score.co2_evite') }}</span>
+                        <p class="chiffre-cle">{{ formaterKg(co2Kg) }} kg CO2e</p>
+                        <p class="discret">{{ $t('score.impact_explication') }}</p>
+                    </div>
+
                     <div class="carte">
                         <h3>{{ $t('score.comment_gagner') }}</h3>
                         <ul class="liste-simple">

@@ -143,7 +143,7 @@ $titrePage = "salaries.formations.titre";
 
                 <div class="form-group">
                     <label for="tarif">{{ $t('commun.tarif') }} (€)</label>
-                    <input id="tarif" type="number" min="0" step="0.01" v-model.number="formation.tarif" required>
+                    <input id="tarif" type="number" min="20" max="100" step="0.01" v-model.number="formation.tarif" required>
                 </div>
 
                 <div class="form-group">

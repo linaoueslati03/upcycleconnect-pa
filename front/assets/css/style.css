@@ -1211,6 +1211,19 @@ body.modale-ouverte {
     white-space: pre-line;
 }
 
+/* Liste des inscrits (salarié qui anime l'offre, administrateur) */
+.fiche-offre-inscrits {
+    width: 100%;
+    margin: 0 0 18px;
+    border-collapse: collapse;
+    font-size: 14px;
+}
+
+.fiche-offre-inscrits td {
+    padding: 6px 8px 6px 0;
+    border-bottom: 1px solid #eee;
+}
+
 .fiche-offre .form-buttons:empty {
     display: none;
 }

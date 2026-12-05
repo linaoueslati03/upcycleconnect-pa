@@ -3,7 +3,7 @@
  * Mon planning : vue par semaine des séances du membre connecté.
  *
  * Particulier : formations, ateliers et événements auxquels il est inscrit (GET /api/moi/planning).
- * Salarié : ateliers et événements qu'il anime (GET /api/salaries/planning).
+ * Salarié : formations, ateliers et événements qu'il anime (GET /api/salaries/planning).
  * Un clic sur une séance ouvre sa fiche de détail (composant <fiche-offre>), avec « Modifier » pour le salarié.
  * Choix de la semaine et de l'année, navigation semaine précédente / suivante.
  *
@@ -83,7 +83,7 @@ $titrePage = "nav.mon_planning";
             <!-- Fenêtre de détail de la séance cliquée (composant commun assets/js/fiche-offre.js) -->
             <fiche-offre :offre="ficheOuverte" @fermer="ficheOuverte = null">
                 <a v-if="ficheOuverte && roleConnecte() === 'salarie'" class="btn-primary"
-                    :href="(ficheOuverte.type === 'atelier' ? 'ateliers' : 'evenements') + '?modifier=' + ficheOuverte.id">{{ $t('commun.modifier') }}</a>
+                    :href="ficheOuverte.type + 's?modifier=' + ficheOuverte.id">{{ $t('commun.modifier') }}</a>
             </fiche-offre>
 
         </main>

@@ -1,5 +1,5 @@
 /**
- * @file Application Vue de la page « Mes annonces » (espace/mes-annonces.php), réservée aux particuliers :
+ * @file Application Vue de la page « Mes annonces » (espace/mes-annonces.php), réservée aux particuliers et aux professionnels :
  * liste de ses annonces avec vignette et statut, formulaire (photos, matériau, projets potentiels, lieu),
  * dons réservés (coordonnées de la personne, annulation de la réservation, marquer comme cédé).
  * Une annonce pas encore validée n'a pas de photo publique : ses photos sont chargées avec le jeton (outils.js).

@@ -220,12 +220,13 @@ function chargerPhotosPrivees(chemin, ids, urls) {
  * @async
  * @param {string} chemin - Route API (ex. « /annonces/12/photos »).
  * @param {FormData} formulaire - Fichiers et champs à envoyer.
- * @returns {Promise<Response>} La réponse brute de l'API.
+ * @returns {Promise<Response>} La réponse de l'API (message d'erreur traduit, voir traduireReponse dans api.js).
  */
 async function envoyerFormulaire(chemin, formulaire) {
-    return fetch(API_BASE_URL + chemin, {
+    const reponse = await fetch(API_BASE_URL + chemin, {
         method: "POST",
         headers: { Authorization: localStorage.getItem("token") },
         body: formulaire,
     });
+    return traduireReponse(reponse);
 }

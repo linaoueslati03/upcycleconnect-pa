@@ -21,6 +21,8 @@ demarrerApp({
             urlsPhotos: {},
             statutSelectionne: "en_attente",
             erreur: "",
+            // Fenêtre de refus : annonce concernée et motif saisi (obligatoire).
+            refus: { ouvert: false, annonce: null, motif: "" },
             filtres: [
                 { nom: "admin.annonces.a_valider", valeur: "en_attente" },
                 { nom: "annonce.en_ligne", valeur: "en_ligne" },
@@ -91,7 +93,17 @@ demarrerApp({
         },
 
         /**
-         * Valide ou refuse une annonce, puis recharge la liste.
+         * Ouvre la fenêtre de refus pour saisir le motif.
+         *
+         * @param {Object} annonce - Annonce à refuser.
+         */
+        commencerRefus(annonce) {
+            this.erreur = "";
+            this.refus = { ouvert: true, annonce, motif: "" };
+        },
+
+        /**
+         * Valide ou refuse une annonce, puis recharge la liste. Le motif n'est envoyé qu'en cas de refus.
          *
          * @async
          * @param {number} id - Identifiant de l'annonce.
@@ -99,11 +111,16 @@ demarrerApp({
          * @returns {Promise<void>}
          */
         async decider(id, decision) {
-            const reponse = await appelerApi(`/annonces/${id}/${decision}`, { method: "POST" });
+            const options = { method: "POST" };
+            if (decision === "refuser") {
+                options.body = JSON.stringify({ motif: this.refus.motif });
+            }
+            const reponse = await appelerApi(`/annonces/${id}/${decision}`, options);
             if (!reponse.ok) {
                 this.erreur = (await reponse.json()).erreur;
                 return;
             }
+            this.refus.ouvert = false;
             this.chargerAnnonces();
         },
     },

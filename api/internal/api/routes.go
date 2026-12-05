@@ -170,6 +170,7 @@ func (s *Serveur) Routes() http.Handler {
 	mux.HandleFunc("PUT /api/validations/{type}/{id}", s.gererDecisionOffre)
 
 	mux.HandleFunc("GET /api/salaries/planning", s.gererPlanningSalarie)
+	mux.HandleFunc("GET /api/salaries/offres/{type}/{id}/inscrits", s.gererInscritsOffre)
 	mux.HandleFunc("GET /api/admin/plannings", s.gererPlanningsAdmin)
 	mux.HandleFunc("GET /api/salaries/conseils", s.gererMesConseils)
 
@@ -209,7 +210,6 @@ func (s *Serveur) Routes() http.Handler {
 	mux.HandleFunc("DELETE /api/formations/{id}", s.gererSuppressionFormation)
 
 	// Notifications
-	mux.HandleFunc("POST /api/notifications", s.gererEnvoiNotification)
 	mux.HandleFunc("GET /api/admin/notifications", s.gererHistoriqueNotifications)
 	mux.HandleFunc("POST /api/admin/notifications", s.gererEnvoiNotificationAdmin)
 	mux.HandleFunc("GET /api/admin/notifications/destinataires", s.gererApercuDestinataires)

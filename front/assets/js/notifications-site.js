@@ -88,9 +88,9 @@ const clocheNotifications = {
                 lien.href = n.lien;
             }
             const titre = document.createElement("strong");
-            titre.textContent = n.titre;
+            titre.textContent = traduireTexteApi("notifications_api", n.titre);
             const message = document.createElement("span");
-            message.textContent = n.message;
+            message.textContent = traduireTexteApi("notifications_api", n.message);
             const date = document.createElement("time");
             date.dateTime = n.date_creation;
             date.textContent = new Date(n.date_creation).toLocaleString(langueCourante(), {
