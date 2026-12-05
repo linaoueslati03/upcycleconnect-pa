@@ -3,13 +3,13 @@
  * Mon compte : profil et réglages du membre connecté.
  *
  * Profil (nom, prénom, e-mail, langue), mot de passe (changement obligatoire après un mot de passe temporaire),
- * test des notifications, relance du tutoriel et documents PDF de l'utilisateur. Pour un professionnel en plus :
+ * activation des notifications, relance du tutoriel et documents PDF de l'utilisateur. Pour un professionnel en plus :
  * entreprise (SIRET, adresse) et abonnement (passage en premium, résiliation).
  *
  * Rôles autorisés : particulier, professionnel, salarié.
  * Le contrôle du rôle dans le navigateur vient de espace/inclus/espace.php ; l'API vérifie aussi le rôle.
  * Données : GET et PUT /api/moi, GET /api/langues, PUT /api/moi/mot-de-passe, GET /api/moi/documents,
- * POST /api/moi/notifications/test, PUT /api/pro/entreprise, GET /api/pro/abonnement,
+ * PUT /api/pro/entreprise, GET /api/pro/abonnement,
  * POST /api/pro/abonnement/resilier.
  *
  * @see js/mon-compte.js
@@ -74,10 +74,9 @@ $titrePage = "nav.mon_compte";
                             <button v-if="etatPush === 'desactivees'" type="button" class="btn-primary" :disabled="pushEnCours" @click="activerPush">
                                 {{ $t('compte.notifications.activer') }}
                             </button>
-                            <template v-if="etatPush === 'activees'">
-                                <button type="button" class="btn-primary" :disabled="pushEnCours" @click="testerPush">{{ $t('compte.notifications.tester') }}</button>
-                                <button type="button" class="button-draft" :disabled="pushEnCours" @click="desactiverPush">{{ $t('compte.notifications.desactiver') }}</button>
-                            </template>
+                            <button v-if="etatPush === 'activees'" type="button" class="button-draft" :disabled="pushEnCours" @click="desactiverPush">
+                                {{ $t('compte.notifications.desactiver') }}
+                            </button>
                         </div>
                     </div>
 

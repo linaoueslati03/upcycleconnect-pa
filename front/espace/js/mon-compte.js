@@ -4,7 +4,7 @@
  * après une réinitialisation par un administrateur), notifications push (OneSignal), documents PDF archivés,
  * et pour le professionnel : informations d'entreprise et abonnement premium.
  * Routes API appelées : GET et PUT /api/moi, GET /api/langues, PUT /api/moi/mot-de-passe,
- * GET /api/moi/documents, GET /api/documents/{id}/pdf, POST /api/moi/notifications/test,
+ * GET /api/moi/documents, GET /api/documents/{id}/pdf,
  * PUT /api/pro/entreprise, GET /api/pro/abonnement, POST /api/pro/abonnement/resilier,
  * POST /api/commandes (abonnement, via demarrerAchat).
  */
@@ -156,26 +156,6 @@ demarrerApp({
             } catch (erreur) {
                 this.erreurPush = true;
                 this.messagePush = t("commun.erreur");
-            }
-            this.pushEnCours = false;
-        },
-
-        /**
-         * Demande à l'API d'envoyer une notification de test, et indique si elle a bien été envoyée en push.
-         * @async
-         * @returns {Promise<void>}
-         */
-        async testerPush() {
-            this.pushEnCours = true;
-            this.messagePush = "";
-            try {
-                const reponse = await appelerApi("/moi/notifications/test", { method: "POST" });
-                const resultat = reponse.ok ? await reponse.json() : null;
-                this.erreurPush = !resultat || resultat.push !== "envoyee";
-                this.messagePush = t(this.erreurPush ? "compte.notifications.test_echec" : "compte.notifications.test_envoye");
-            } catch (erreur) {
-                this.erreurPush = true;
-                this.messagePush = t("compte.notifications.test_echec");
             }
             this.pushEnCours = false;
         },

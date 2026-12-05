@@ -902,9 +902,6 @@
             },
             "explication": "Activez les notifications pour être informé des nouveautés et de l'activité de votre compte.",
             "non_activees": "Les notifications n'ont pas été activées : autorisez-les quand le navigateur le demande.",
-            "test_echec": "L'envoi a échoué côté serveur : la notification est seulement dans la cloche.",
-            "test_envoye": "Notification de test envoyée : elle doit s'afficher dans quelques secondes (et apparaît aussi dans la cloche).",
-            "tester": "M'envoyer une notification de test",
             "titre": "Notifications"
         },
         "nouveau_mot_de_passe": "Nouveau mot de passe (8 caractères minimum)",
