@@ -754,13 +754,16 @@ func (s *Serveur) declencherAlertesCollecte(d Depot) {
 			log.Printf("alertes de collecte du dépôt %d : %v", d.ID, err)
 			return
 		}
-		message := "« " + d.DescriptionObjet + " »"
-		if materiau != "" {
-			message += " (" + strings.ToLower(materiau) + ")"
-		}
+		// Les parties variables sont entre « » : le front et la notification push les retrouvent
+		// ainsi pour traduire le reste de la phrase (voir traduireTexteApi).
+		message := "« " + d.DescriptionObjet + " » vient d'être déposé"
 		if site != "" {
-			message += " vient d'être déposé à " + site + "."
+			message += " à « " + site + " »"
 		}
+		if materiau != "" {
+			message += " (matériau : « " + strings.ToLower(materiau) + " »)"
+		}
+		message += "."
 		notifierAvecLien(proID, "Objet disponible", message, "depots")
 	}
 }

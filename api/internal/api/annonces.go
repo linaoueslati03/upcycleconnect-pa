@@ -910,7 +910,7 @@ func (s *Serveur) gererReservationDon(w http.ResponseWriter, r *http.Request) {
 	}
 
 	notifierAvecLien(donneurID, "Don réservé",
-		nom+" a réservé ton don « "+titre+" ». Retrouve ses coordonnées dans Mes annonces pour convenir de la remise.",
+		"Ton don « "+titre+" » a été réservé par « "+nom+" ». Retrouve ses coordonnées dans Mes annonces pour convenir de la remise.",
 		"mes-annonces")
 	s.gererDetailAnnonce(w, r)
 }

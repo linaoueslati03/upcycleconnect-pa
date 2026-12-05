@@ -147,7 +147,9 @@ Une clé absente d'une langue s'affiche en français (`fallbackLocale`).
 les traduit au moment de les afficher, sans rien changer dans le code Go :
 - `appelerApi` (`assets/js/api.js`) remplace le message `{"erreur": "..."}` de toute réponse en erreur par
   sa traduction, prise dans la section `erreurs_api` du fichier de langue ;
-- la cloche des notifications traduit le titre et le message avec la section `notifications_api`.
+- la cloche des notifications traduit le titre et le message avec la section `notifications_api` ;
+- la notification push OneSignal part en français et en anglais : l'API prend le texte anglais dans la même
+  section de `en.json` (`traduireNotification`, `notifications.go`), et l'appareil affiche sa langue.
 
 Les clés de ces deux sections sont les textes français, dont les parties variables sont remplacées :
 `{n}` pour un nombre, `{t}` pour un titre entre « », `{m}` pour le motif d'un refus (après « Motif : »).

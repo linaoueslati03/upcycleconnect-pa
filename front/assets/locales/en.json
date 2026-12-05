@@ -2008,6 +2008,7 @@
         "Ton achat « {t} » est confirmé. Retrouve l'objet et sa facture dans Annonces, onglet Mes objets.": "Your purchase \"{t}\" is confirmed. Find the item and its invoice in Listings, My items tab.",
         "Ton annonce « {t} » a été refusée. Motif : {m}": "Your listing \"{t}\" was rejected. Reason: {m}",
         "Ton annonce « {t} » a été validée et publiée.": "Your listing \"{t}\" has been approved and published.",
+        "Ton don « {t} » a été réservé par « {t} ». Retrouve ses coordonnées dans Mes annonces pour convenir de la remise.": "Your donation \"{t}\" was reserved by \"{t}\". Find their contact details in My listings to arrange the handover.",
         "Ton mois Premium est terminé : tu repasses en Freemium. Tu peux reprendre un mois depuis Mon compte.": "Your Premium month has ended: you are back on Freemium. You can take another month from My account.",
         "Ton objet a bien été enregistré comme déposé.": "Your item has been recorded as deposited.",
         "Ton objet a été récupéré. Tes points ont été ajoutés.": "Your item has been collected. Your points have been added.",
@@ -2015,6 +2016,10 @@
         "Ton offre « {t} » a été refusée. Motif : {m}": "Your offer \"{t}\" was rejected. Reason: {m}",
         "Ton offre « {t} » a été validée et publiée.": "Your offer \"{t}\" has been approved and published.",
         "Une personne vient de s'inscrire et de payer ta formation « {t} ».": "Someone just registered and paid for your training \"{t}\".",
-        "Une personne vient de s'inscrire à ton offre « {t} ».": "Someone just registered for your session \"{t}\"."
+        "Une personne vient de s'inscrire à ton offre « {t} ».": "Someone just registered for your session \"{t}\".",
+        "« {t} » vient d'être déposé (matériau : « {t} »).": "\"{t}\" has just been deposited (material: \"{t}\").",
+        "« {t} » vient d'être déposé à « {t} » (matériau : « {t} »).": "\"{t}\" has just been deposited at \"{t}\" (material: \"{t}\").",
+        "« {t} » vient d'être déposé à « {t} ».": "\"{t}\" has just been deposited at \"{t}\".",
+        "« {t} » vient d'être déposé.": "\"{t}\" has just been deposited."
     }
 }

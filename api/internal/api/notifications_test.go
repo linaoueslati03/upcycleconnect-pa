@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -190,10 +191,14 @@ func TestValidationDemande(t *testing.T) {
 	}
 }
 
+// dossierLocalesTest est le dossier des fichiers de langue vu depuis ce paquet (api/internal/api).
+var dossierLocalesTest = filepath.Join("..", "..", "..", "front", "assets", "locales")
+
 // TestNotificationAutomatiqueBilingue vérifie qu'une notification automatique
-// ([envoyerNotification]) est envoyée au bon destinataire avec le texte
-// français repris pour l'anglais.
+// ([envoyerNotification]) est envoyée au bon destinataire, en français et avec
+// sa traduction anglaise prise dans en.json.
 func TestNotificationAutomatiqueBilingue(t *testing.T) {
+	t.Setenv("DOSSIER_TRADUCTIONS", dossierLocalesTest)
 	recues, fermer := fauxOneSignal(t, http.StatusOK, func(int) string { return `{"id":"notif-auto"}` })
 	defer fermer()
 
@@ -201,10 +206,36 @@ func TestNotificationAutomatiqueBilingue(t *testing.T) {
 		t.Fatalf("envoi : %v", err)
 	}
 	r := (*recues)[0]
-	if r.Corps.Titres["en"] != "Dépôt validé" || r.Corps.Contenus["en"] != "Ta demande de dépôt a été validée." {
-		t.Errorf("le texte anglais doit reprendre le français : %+v %+v", r.Corps.Titres, r.Corps.Contenus)
+	if r.Corps.Titres["fr"] != "Dépôt validé" || r.Corps.Contenus["fr"] != "Ta demande de dépôt a été validée." {
+		t.Errorf("texte français incorrect : %+v %+v", r.Corps.Titres, r.Corps.Contenus)
+	}
+	if r.Corps.Titres["en"] != "Deposit approved" || r.Corps.Contenus["en"] != "Your deposit request has been approved." {
+		t.Errorf("texte anglais incorrect : %+v %+v", r.Corps.Titres, r.Corps.Contenus)
 	}
 	if got := strings.Join(r.Corps.Alias["external_id"], ","); got != "7" {
 		t.Errorf("destinataire %q, 7 attendu", got)
+	}
+}
+
+// TestTraduireNotification vérifie la traduction anglaise des notifications push, avec les
+// parties variables (titres entre « », motif d'un refus) remises à leur place.
+func TestTraduireNotification(t *testing.T) {
+	t.Setenv("DOSSIER_TRADUCTIONS", dossierLocalesTest)
+	cas := map[string]string{
+		"Annonce refusée": "Listing rejected",
+		"Ton annonce « Chaise 2 places » a été refusée. Motif : photo floue":                                                         `Your listing "Chaise 2 places" was rejected. Reason: photo floue`,
+		"Ton don « Lampe » a été réservé par « Camille A. ». Retrouve ses coordonnées dans Mes annonces pour convenir de la remise.": `Your donation "Lampe" was reserved by "Camille A.". Find their contact details in My listings to arrange the handover.`,
+		"« Chaise » vient d'être déposé à « Paris 11e » (matériau : « bois »).":                                                      `"Chaise" has just been deposited at "Paris 11e" (material: "bois").`,
+		"« Chaise » vient d'être déposé.":                                                                                            `"Chaise" has just been deposited.`,
+		"Texte sans traduction":                                                                                                      "Texte sans traduction",
+	}
+	for francais, attendu := range cas {
+		if obtenu := traduireNotification(francais, "en"); obtenu != attendu {
+			t.Errorf("traduireNotification(%q) = %q ; attendu %q", francais, obtenu, attendu)
+		}
+	}
+	// Langue sans fichier : le texte reste en français.
+	if obtenu := traduireNotification("Annonce refusée", "zz"); obtenu != "Annonce refusée" {
+		t.Errorf("langue inconnue : %q", obtenu)
 	}
 }

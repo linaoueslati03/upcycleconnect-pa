@@ -2008,6 +2008,7 @@
         "Ton achat « {t} » est confirmé. Retrouve l'objet et sa facture dans Annonces, onglet Mes objets.": "Ton achat « {t} » est confirmé. Retrouve l'objet et sa facture dans Annonces, onglet Mes objets.",
         "Ton annonce « {t} » a été refusée. Motif : {m}": "Ton annonce « {t} » a été refusée. Motif : {m}",
         "Ton annonce « {t} » a été validée et publiée.": "Ton annonce « {t} » a été validée et publiée.",
+        "Ton don « {t} » a été réservé par « {t} ». Retrouve ses coordonnées dans Mes annonces pour convenir de la remise.": "Ton don « {t} » a été réservé par « {t} ». Retrouve ses coordonnées dans Mes annonces pour convenir de la remise.",
         "Ton mois Premium est terminé : tu repasses en Freemium. Tu peux reprendre un mois depuis Mon compte.": "Ton mois Premium est terminé : tu repasses en Freemium. Tu peux reprendre un mois depuis Mon compte.",
         "Ton objet a bien été enregistré comme déposé.": "Ton objet a bien été enregistré comme déposé.",
         "Ton objet a été récupéré. Tes points ont été ajoutés.": "Ton objet a été récupéré. Tes points ont été ajoutés.",
@@ -2015,6 +2016,10 @@
         "Ton offre « {t} » a été refusée. Motif : {m}": "Ton offre « {t} » a été refusée. Motif : {m}",
         "Ton offre « {t} » a été validée et publiée.": "Ton offre « {t} » a été validée et publiée.",
         "Une personne vient de s'inscrire et de payer ta formation « {t} ».": "Une personne vient de s'inscrire et de payer ta formation « {t} ».",
-        "Une personne vient de s'inscrire à ton offre « {t} ».": "Une personne vient de s'inscrire à ton offre « {t} »."
+        "Une personne vient de s'inscrire à ton offre « {t} ».": "Une personne vient de s'inscrire à ton offre « {t} ».",
+        "« {t} » vient d'être déposé (matériau : « {t} »).": "« {t} » vient d'être déposé (matériau : « {t} »).",
+        "« {t} » vient d'être déposé à « {t} » (matériau : « {t} »).": "« {t} » vient d'être déposé à « {t} » (matériau : « {t} »).",
+        "« {t} » vient d'être déposé à « {t} ».": "« {t} » vient d'être déposé à « {t} ».",
+        "« {t} » vient d'être déposé.": "« {t} » vient d'être déposé."
     }
 }
