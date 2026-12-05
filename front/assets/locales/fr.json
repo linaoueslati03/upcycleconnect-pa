@@ -1261,6 +1261,9 @@
         "titre": "Notifications",
         "tout_lu": "Tout marquer comme lu"
     },
+    "fiche_offre": {
+        "motif_refus": "Motif du refus"
+    },
     "offre": {
         "atelier": "Atelier",
         "evenement": "Événement",

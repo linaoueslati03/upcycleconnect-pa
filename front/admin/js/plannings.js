@@ -1,9 +1,9 @@
 /**
  * @file Vue d'ensemble des plannings de la page admin/plannings.php (réservée aux administrateurs) :
  * séances animées ou suivies par chaque personne, avec filtres par type de participation,
- * par date (à venir seulement) et recherche par nom.
+ * par date (à venir seulement) et recherche par nom. Un clic sur un titre ouvre la fiche de détail de l'offre.
  *
- * Route API appelée : GET /api/admin/plannings.
+ * Routes API appelées : GET /api/admin/plannings, puis GET /api/formations|ateliers|evenements/{id} pour la fiche.
  */
 demarrerApp({
     /**
@@ -18,6 +18,8 @@ demarrerApp({
             participation: "",
             aVenirSeulement: true,
             recherche: "",
+            // Offre affichée dans la fenêtre de détail <fiche-offre> (null : fenêtre fermée)
+            ficheOuverte: null,
             filtres: [
                 { nom: "commun.tous", valeur: "" },
                 { nom: "admin.plannings.anime", valeur: "anime" },
@@ -60,6 +62,23 @@ demarrerApp({
     },
 
     methods: {
+        /**
+         * Ouvre la fiche de détail de l'offre d'une ligne. Le planning ne contient que le titre, la date et le
+         * lieu : l'offre complète est chargée depuis l'API (chargerOffre, dans assets/js/fiche-offre.js).
+         *
+         * @async
+         * @param {Object} entree - Ligne du planning cliquée.
+         * @returns {Promise<void>}
+         */
+        async ouvrirFiche(entree) {
+            const offre = await chargerOffre(entree.type, entree.offre_id);
+            if (offre === null) {
+                this.erreur = t("admin.plannings.erreur_chargement");
+                return;
+            }
+            this.ficheOuverte = offre;
+        },
+
         /**
          * Met en forme une date et une heure selon la langue de l'interface.
          *

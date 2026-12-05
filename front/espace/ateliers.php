@@ -2,7 +2,7 @@
 /**
  * Ateliers animés par le salarié connecté.
  *
- * Liste filtrée par statut, création et modification d'un atelier (enregistré en brouillon ou soumis à
+ * Liste filtrée par statut (un clic sur un atelier ouvre sa fiche de détail), création et modification d'un atelier (enregistré en brouillon ou soumis à
  * validation), suppression. Un atelier en attente est publié par un administrateur (page admin Validations) :
  * le salarié ne peut pas le valider lui-même. L'adresse ateliers?modifier=12 (lien du planning) ouvre
  * directement le formulaire de modification.
@@ -49,8 +49,11 @@ $titrePage = "salaries.ateliers.titre";
             <!-- Liste des ateliers -->
             <div class="ateliers">
                 <div v-for="atelier in ateliersFiltres" :key="atelier.id" class="atelier-row">
-                    <span class="atelier-titre">{{ atelier.titre }}</span>
-                    <span class="atelier-date">{{ formaterDate(atelier.date_debut) }}</span>
+                    <!-- Un clic sur l'atelier ouvre sa fiche de détail -->
+                    <button type="button" class="ouvrir-fiche" @click="ficheOuverte = { ...atelier, type: 'atelier' }">
+                        <span class="atelier-titre">{{ atelier.titre }}</span>
+                        <span class="atelier-date">{{ formaterDate(atelier.date_debut) }}</span>
+                    </button>
                     <span class="badge-statut" :class="'statut-' + atelier.statut">
                         {{ formaterStatut(atelier.statut) }}
                     </span>
@@ -58,6 +61,11 @@ $titrePage = "salaries.ateliers.titre";
                     <button class="btn-modifier" @click="supprimer(atelier.id)">{{ $t('commun.supprimer') }}</button>
                 </div>
             </div>
+
+            <!-- Fenêtre de détail de l'atelier cliqué (composant commun assets/js/fiche-offre.js) -->
+            <fiche-offre :offre="ficheOuverte" @fermer="ficheOuverte = null">
+                <button v-if="ficheOuverte" type="button" class="btn-primary" @click="modifierAtelier(ficheOuverte.id); ficheOuverte = null">{{ $t('commun.modifier') }}</button>
+            </fiche-offre>
 
             <!-- Fenêtre modale : créer ou modifier un atelier -->
             <fenetre-modale :ouverte="formulaireOuvert" :titre="editionId ? $t('salaries.ateliers.modifier') : $t('salaries.ateliers.creer')" @fermer="formulaireOuvert = false">

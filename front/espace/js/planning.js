@@ -1,7 +1,8 @@
 /**
  * @file Application Vue de la page « Mon planning » (espace/planning.php), pour les particuliers et les salariés :
  * agenda d'une semaine (lundi à dimanche) avec choix de la semaine et de l'année. Le particulier voit les sessions
- * auxquelles il est inscrit, le salarié les offres qu'il anime (avec un lien de modification).
+ * auxquelles il est inscrit, le salarié les offres qu'il anime. Un clic sur une séance ouvre sa fiche de détail
+ * (composant <fiche-offre>), avec un bouton de modification pour le salarié.
  * Les semaines suivent la norme ISO 8601 (la semaine 1 contient le 4 janvier, une semaine commence le lundi).
  * Routes API appelées : GET /api/moi/planning (particulier), GET /api/salaries/planning (salarié).
  */
@@ -96,6 +97,8 @@ demarrerApp({
             anneeSelectionnee: anneeISO(aujourdHui),
             entrees: [],
             erreur: "",
+            // Offre affichée dans la fenêtre de détail <fiche-offre> (null : fenêtre fermée)
+            ficheOuverte: null,
         };
     },
 
@@ -152,6 +155,28 @@ demarrerApp({
             const jour = new Date(this.debutSemaine);
             jour.setDate(jour.getDate() + index);
             return this.entrees.filter((e) => new Date(e.date_debut).toDateString() === jour.toDateString());
+        },
+
+        /**
+         * Ouvre la fiche de détail d'une entrée du planning.
+         * Le particulier reçoit déjà tous les détails dans son planning (description, dates, lieu) : l'entrée est
+         * affichée telle quelle. Le planning du salarié ne contient pas la description : l'offre complète est
+         * chargée depuis l'API (chargerOffre, dans assets/js/fiche-offre.js).
+         * @async
+         * @param {Object} entree - Entrée du planning cliquée.
+         * @returns {Promise<void>}
+         */
+        async ouvrirFiche(entree) {
+            if (roleConnecte() !== "salarie") {
+                this.ficheOuverte = entree;
+                return;
+            }
+            const offre = await chargerOffre(entree.type, entree.id);
+            if (offre === null) {
+                this.erreur = t("salaries.planning.erreur_chargement");
+                return;
+            }
+            this.ficheOuverte = offre;
         },
 
         /**

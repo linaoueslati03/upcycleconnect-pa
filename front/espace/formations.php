@@ -2,7 +2,7 @@
 /**
  * Formations proposées par le salarié connecté.
  *
- * Liste filtrée par statut, création et modification d'une formation (dates, lieu, nombre de places, tarif),
+ * Liste filtrée par statut (un clic sur une formation ouvre sa fiche de détail), création et modification d'une formation (dates, lieu, nombre de places, tarif),
  * suppression. Une formation envoyée en validation est publiée par un administrateur (page admin Validations) :
  * le salarié ne peut pas la valider lui-même. L'adresse formations?modifier=12 ouvre directement le formulaire
  * de modification.
@@ -64,7 +64,8 @@ $titrePage = "salaries.formations.titre";
                     :key="formation.id"
                     class="atelier-row">
 
-                    <div>
+                    <!-- Un clic sur la formation ouvre sa fiche de détail -->
+                    <button type="button" class="ouvrir-fiche" @click="ficheOuverte = { ...formation, type: 'formation' }">
                         <span class="atelier-titre">
                             {{ formation.titre }}
                         </span>
@@ -81,7 +82,7 @@ $titrePage = "salaries.formations.titre";
                         <span class="atelier-date">
                             {{ Number(formation.tarif).toLocaleString(langueCourante()) }} €
                         </span>
-                    </div>
+                    </button>
 
                     <span
                         class="badge-statut"
@@ -102,6 +103,11 @@ $titrePage = "salaries.formations.titre";
                     </button>
                 </div>
             </div>
+            <!-- Fenêtre de détail de la formation cliquée (composant commun assets/js/fiche-offre.js) -->
+            <fiche-offre :offre="ficheOuverte" @fermer="ficheOuverte = null">
+                <button v-if="ficheOuverte" type="button" class="btn-primary" @click="modifierFormation(ficheOuverte.id); ficheOuverte = null">{{ $t('commun.modifier') }}</button>
+            </fiche-offre>
+
             <!-- Fenêtre modale : créer ou modifier une formation -->
             <fenetre-modale :ouverte="formulaireOuvert" :titre="editionId ? $t('salaries.formations.modifier') : $t('salaries.formations.creer')" @fermer="formulaireOuvert = false">
                 <form @submit.prevent="enregistrer">

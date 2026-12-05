@@ -20,6 +20,8 @@ demarrerApp({
     data() {
         return {
             ateliers: [],
+            // Offre affichée dans la fenêtre de détail <fiche-offre> (null : fenêtre fermée)
+            ficheOuverte: null,
             filtres: FILTRES_STATUT,
             statutSelectionne: "tous",
             erreur: "",

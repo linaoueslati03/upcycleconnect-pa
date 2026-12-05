@@ -21,6 +21,7 @@
 <script src="https://unpkg.com/vue-i18n@11.4.12/dist/vue-i18n.global.prod.js"></script>
 <script src="<?= ressource("../assets/js/api.js") ?>"></script>
 <script src="<?= ressource("../assets/js/fenetre-modale.js") ?>"></script>
+<script src="<?= ressource("../assets/js/fiche-offre.js") ?>"></script>
 <script src="<?= ressource("../assets/js/tutoriel.js") ?>"></script>
 <script src="<?= ressource("../assets/js/notifications-site.js") ?>"></script>
 <!-- Redirige vers la connexion sans jeton, vers « Accès refusé » (403) si le rôle n'est pas autorisé -->

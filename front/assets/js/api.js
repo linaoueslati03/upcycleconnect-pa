@@ -302,7 +302,7 @@ async function choisirLangue(code) {
  * l'application sur l'élément #app.
  *
  * Propriétés globales ajoutées pour tous les gabarits : langueCourante, roleConnecte, avecRetour, lienTutoriel,
- * ainsi que le composant <fenetre-modale> si fenetre-modale.js est chargé. Les modules facultatifs
+ * ainsi que les composants <fenetre-modale> et <fiche-offre> si fenetre-modale.js et fiche-offre.js sont chargés. Les modules facultatifs
  * (tutoriel.js, notifications-site.js) sont détectés avec typeof, ce qui permet d'utiliser api.js sur des
  * pages qui ne les chargent pas. La classe « app-prete » est ajoutée sur body une fois l'application montée,
  * pour signaler que la page est prête (aucune feuille de style ne s'en sert pour l'instant).
@@ -321,6 +321,9 @@ async function demarrerApp(options) {
     app.config.globalProperties.avecRetour = avecRetour;
     if (typeof FenetreModale !== "undefined") {
         app.component("fenetre-modale", FenetreModale);
+    }
+    if (typeof FicheOffre !== "undefined") {
+        app.component("fiche-offre", FicheOffre);
     }
     app.config.globalProperties.lienTutoriel = () => (typeof lienTutoriel === "function" ? lienTutoriel() : "");
     app.mount("#app");

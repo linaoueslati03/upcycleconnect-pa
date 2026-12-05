@@ -863,6 +863,22 @@ a.btn-primary {
     text-decoration: none;
 }
 
+/* Séance cliquable du planning (ouvre la fiche de détail) : bouton sans apparence de bouton */
+button.evenement {
+    width: 100%;
+    border-top: none;
+    border-right: none;
+    border-bottom: none;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+button.evenement:hover,
+button.evenement:focus-visible {
+    filter: brightness(0.96);
+}
+
 .evenement .evenement-titre {
     display: block;
     margin-bottom: 4px;
@@ -1157,6 +1173,69 @@ body.modale-ouverte {
 .modale-corps > form > .form-buttons:last-child,
 .modale-corps .form-buttons:last-child {
     margin-bottom: 0;
+}
+
+/* ---------- Fiche de détail d'une offre (composant <fiche-offre>) ---------- */
+
+.fiche-offre-badges {
+    margin: 0 0 18px;
+    display: flex;
+    gap: 8px;
+}
+
+/* Libellés à gauche, valeurs à droite */
+.fiche-offre-details {
+    margin: 0 0 20px;
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 8px 18px;
+}
+
+.fiche-offre-details dt {
+    color: var(--brun);
+    font-weight: 600;
+}
+
+.fiche-offre-details dd {
+    margin: 0;
+}
+
+.fiche-offre h3 {
+    margin: 0 0 6px;
+    font-size: 15px;
+}
+
+/* Les retours à la ligne saisis dans la description sont gardés */
+.fiche-offre-description {
+    margin: 0 0 18px;
+    white-space: pre-line;
+}
+
+.fiche-offre .form-buttons:empty {
+    display: none;
+}
+
+/* Partie d'une ligne de liste qui ouvre la fiche (bouton sans apparence de bouton) */
+.ouvrir-fiche {
+    flex: 1;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 25px;
+    border: none;
+    background: none;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.ouvrir-fiche:hover .atelier-titre,
+.ouvrir-fiche:hover .evenement-titre,
+.ouvrir-fiche:focus-visible .atelier-titre,
+.ouvrir-fiche:focus-visible .evenement-titre {
+    color: var(--vert);
+    text-decoration: underline;
 }
 
 /* Ouverture : le fond apparaît, la fenêtre monte et grandit légèrement */

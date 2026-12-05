@@ -3,7 +3,8 @@
  * Mon planning : vue par semaine des séances du membre connecté.
  *
  * Particulier : formations, ateliers et événements auxquels il est inscrit (GET /api/moi/planning).
- * Salarié : ateliers et événements qu'il anime (GET /api/salaries/planning) ; un clic ouvre leur modification.
+ * Salarié : ateliers et événements qu'il anime (GET /api/salaries/planning).
+ * Un clic sur une séance ouvre sa fiche de détail (composant <fiche-offre>), avec « Modifier » pour le salarié.
  * Choix de la semaine et de l'année, navigation semaine précédente / suivante.
  *
  * Rôles autorisés : particulier, salarié.
@@ -68,19 +69,22 @@ $titrePage = "nav.mon_planning";
                     <h3>{{ $t(jour) }}</h3>
                     <div class="evenements">
                         <template v-for="e in entreesDuJour(index)" :key="e.type + (e.id || e.inscription_id)">
-                            <a v-if="roleConnecte() === 'salarie'" class="evenement"
-                                :href="(e.type === 'atelier' ? 'ateliers' : 'evenements') + '?modifier=' + e.id">
+                            <!-- Un clic sur la séance ouvre sa fiche de détail -->
+                            <button type="button" class="evenement" @click="ouvrirFiche(e)">
                                 <span class="evenement-titre">{{ e.titre }}</span>
-                                <span class="evenement-heure">{{ formaterHeure(e.date_debut) }} · {{ formaterStatut(e.statut) }}</span>
-                            </a>
-                            <div v-else class="evenement">
-                                <span class="evenement-titre">{{ e.titre }}</span>
-                                <span class="evenement-heure">{{ formaterHeure(e.date_debut) }}<template v-if="e.lieu"> · {{ e.lieu }}</template></span>
-                            </div>
+                                <span v-if="roleConnecte() === 'salarie'" class="evenement-heure">{{ formaterHeure(e.date_debut) }} · {{ formaterStatut(e.statut) }}</span>
+                                <span v-else class="evenement-heure">{{ formaterHeure(e.date_debut) }}<template v-if="e.lieu"> · {{ e.lieu }}</template></span>
+                            </button>
                         </template>
                     </div>
                 </div>
             </div>
+
+            <!-- Fenêtre de détail de la séance cliquée (composant commun assets/js/fiche-offre.js) -->
+            <fiche-offre :offre="ficheOuverte" @fermer="ficheOuverte = null">
+                <a v-if="ficheOuverte && roleConnecte() === 'salarie'" class="btn-primary"
+                    :href="(ficheOuverte.type === 'atelier' ? 'ateliers' : 'evenements') + '?modifier=' + ficheOuverte.id">{{ $t('commun.modifier') }}</a>
+            </fiche-offre>
 
         </main>
     </div>

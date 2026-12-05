@@ -2,7 +2,7 @@
 /**
  * Événements organisés par le salarié connecté.
  *
- * Même fonctionnement que la page des ateliers : liste filtrée par statut, création et modification (brouillon
+ * Même fonctionnement que la page des ateliers : liste filtrée par statut (un clic ouvre la fiche de détail), création et modification (brouillon
  * ou soumission à validation), suppression. Un événement en attente est publié par un administrateur (page admin
  * Validations) : le salarié ne peut pas le valider lui-même.
  * L'adresse evenements?modifier=12 (lien du planning) ouvre directement le formulaire de modification.
@@ -49,8 +49,11 @@ $titrePage = "salaries.evenements.titre";
             <!-- Liste des événements -->
             <div class="evenements">
                 <div v-for="evenement in evenementsFiltres" :key="evenement.id" class="evenement-row">
-                    <span class="evenement-titre">{{ evenement.titre }}</span>
-                    <span class="evenement-date">{{ formaterDate(evenement.date_debut) }}</span>
+                    <!-- Un clic sur l'événement ouvre sa fiche de détail -->
+                    <button type="button" class="ouvrir-fiche" @click="ficheOuverte = { ...evenement, type: 'evenement' }">
+                        <span class="evenement-titre">{{ evenement.titre }}</span>
+                        <span class="evenement-date">{{ formaterDate(evenement.date_debut) }}</span>
+                    </button>
                     <span class="badge-statut" :class="'statut-' + evenement.statut">
                         {{ formaterStatut(evenement.statut) }}
                     </span>
@@ -58,6 +61,11 @@ $titrePage = "salaries.evenements.titre";
                     <button class="btn-modifier" @click="supprimer(evenement.id)">{{ $t('commun.supprimer') }}</button>
                 </div>
             </div>
+
+            <!-- Fenêtre de détail de l'événement cliqué (composant commun assets/js/fiche-offre.js) -->
+            <fiche-offre :offre="ficheOuverte" @fermer="ficheOuverte = null">
+                <button v-if="ficheOuverte" type="button" class="btn-primary" @click="modifierEvenement(ficheOuverte.id); ficheOuverte = null">{{ $t('commun.modifier') }}</button>
+            </fiche-offre>
 
             <!-- Fenêtre modale : créer ou modifier un événement -->
             <fenetre-modale :ouverte="formulaireOuvert" :titre="editionId ? $t('salaries.evenements.modifier') : $t('salaries.evenements.creer')" @fermer="formulaireOuvert = false">

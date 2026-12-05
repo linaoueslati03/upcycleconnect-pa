@@ -1261,6 +1261,9 @@
         "titre": "Notifications",
         "tout_lu": "Mark all as read"
     },
+    "fiche_offre": {
+        "motif_refus": "Reason for refusal"
+    },
     "offre": {
         "atelier": "Workshop",
         "evenement": "Event",

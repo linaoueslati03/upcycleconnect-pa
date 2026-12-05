@@ -3,7 +3,8 @@
  * Back-office : vue d'ensemble des plannings.
  *
  * Séances (formations, ateliers, événements) animées ou suivies par chaque personne, avec filtres par type de
- * participation, « à venir seulement » et recherche par nom.
+ * participation, « à venir seulement » et recherche par nom. Un clic sur le titre ouvre la fiche de détail de
+ * l'offre (composant <fiche-offre>, GET /api/formations|ateliers|evenements/{id}).
  * Accès : administrateur uniquement (admin/inclus/espace.php) ; l'API refuse aussi ces routes aux autres rôles.
  * Données : GET /api/admin/plannings.
  *
@@ -67,12 +68,16 @@ $titrePage = "nav.plannings";
                             <td>{{ $t('role.' + e.role_id) }}</td>
                             <td>{{ $t('admin.plannings.' + e.participation) }}</td>
                             <td>{{ $t('offre.' + e.type) }}</td>
-                            <td>{{ e.titre }}</td>
+                            <!-- Un clic sur le titre ouvre la fiche de détail de l'offre -->
+                            <td><button type="button" class="lien-action" @click="ouvrirFiche(e)">{{ e.titre }}</button></td>
                             <td>{{ e.lieu || '—' }}</td>
                         </tr>
                     </tbody>
                 </table>
             </section>
+
+            <!-- Fenêtre de détail de l'offre cliquée (composant commun assets/js/fiche-offre.js) -->
+            <fiche-offre :offre="ficheOuverte" @fermer="ficheOuverte = null"></fiche-offre>
 
         </main>
     </div>
