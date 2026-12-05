@@ -123,6 +123,7 @@
                 "contrat": "Contract",
                 "document_administratif": "Administrative document",
                 "facture": "Invoice",
+                "facture_commission": "Commission invoice",
                 "fiche_atelier": "Workshop sheet",
                 "fiche_evenement": "Event sheet",
                 "fiche_formation": "Training sheet"

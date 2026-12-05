@@ -22,6 +22,7 @@ const elementsParPageDocuments = 20
 var typesDocument = []string{
 	"fiche_atelier", "fiche_evenement", "fiche_formation",
 	"attestation_inscription", "contrat", "document_administratif", "bon_depot", "facture",
+	"facture_commission",
 }
 
 // statutsDepotCodes liste les statuts de dépôt acceptés comme filtre de la liste

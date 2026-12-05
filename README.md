@@ -169,7 +169,18 @@ Quatre achats passent par le même parcours : payer une **formation** (Catalogue
 2. paiement confirmé → `confirmerCommande()` : inscription payée ou objet cédé à l'acheteur, paiement enregistré avec `enregistrerPaiement()` (commission comprise pour les ventes), facture PDF archivée, vendeur ou formateur notifié ;
 3. paiement abandonné ou délai dépassé → `annulerCommande()` : l'objet est remis en vente.
 
-Tant que Stripe n'est pas branché, `PAIEMENT_FOURNISSEUR=simulation` (valeur par défaut) : la page `/espace/paiement` affiche un bandeau « Mode démonstration » et un bouton « Payer » qui confirme la commande sans aucun débit.
+### Factures conformes
+
+Les factures suivent les mentions obligatoires des fiches officielles service-public.gouv.fr [F31808](https://entreprendre.service-public.gouv.fr/vosdroits/F31808), [F23208](https://entreprendre.service-public.gouv.fr/vosdroits/F23208) et [F23211](https://entreprendre.service-public.gouv.fr/vosdroits/F23211) (`api/internal/api/factures.go` pour les données, `factures_pdf.go` pour la mise en page) :
+
+- **identité de l'émetteur** (dénomination, forme juridique, capital, adresse du siège, SIREN, n° de TVA intracommunautaire) lue dans la table `informations_entreprise` (migration 033). UpcycleConnect étant l'entreprise fictive du sujet, le SIREN et le n° de TVA sont des valeurs d'exemple ;
+- **numéro chronologique et continu** par année (`FAC-2026-000001`, table `factures`) : il est attribué dans la même transaction que l'enregistrement du PDF, donc un échec ne laisse pas de trou ;
+- dates d'émission et de la vente, client (SIREN et adresse pour un professionnel), quantité, prix unitaire HT, taux et montant de TVA (20 %, calculée à partir du TTC payé), totaux HT et TTC, paiement, nature de l'opération, escompte (néant), pénalités de retard (taux BCE + 10 points) et, pour un client professionnel, l'indemnité forfaitaire de 40 € ;
+- **vente d'un objet** : la facture de l'acheteur est établie au nom et pour le compte du vendeur, sans TVA quand le vendeur est un particulier ; le vendeur reçoit une seconde facture (« Facture de commission », avec TVA) pour la commission retenue par UpcycleConnect.
+
+Les factures émises avant la migration 033 ne sont pas modifiées (une facture émise ne se réécrit pas).
+
+Le paiement passe uniquement par Stripe Checkout (voir « Stripe Checkout (mode test) » plus bas) : sans `STRIPE_SECRET_KEY` dans `.env`, l'achat est refusé avec le message « STRIPE_SECRET_KEY n'est pas configurée ».
 
 ### Impact CO2 (statistiques des professionnels)
 
@@ -185,7 +196,7 @@ Dans `.env` :
 
 - `STRIPE_SECRET_KEY=sk_test_...`
 - `STRIPE_WEBHOOK_SECRET=whsec_...`
-- `FRONTEND_URL=http://localhost:8082`
+- `FRONTEND_URL=http://localhost:8082` (adresse du site, **sans `/` à la fin** : sur le serveur, `http://192.168.100.10:8082`). C'est la page où Stripe renvoie le navigateur après le paiement.
 
 Les variables Stripe sont transmises au conteneur API via `docker-compose.yml`.
 
@@ -213,10 +224,16 @@ stripe listen --forward-to localhost:8081/api/stripe/webhook --events checkout.s
 Sans installer la Stripe CLI, la même commande passe par Docker (`host.docker.internal` = la machine hôte, où tourne l'API) :
 
 ```bash
-docker run --rm -it stripe/stripe-cli listen --api-key sk_test_... --forward-to host.docker.internal:8081/api/stripe/webhook
+docker run --rm -it stripe/stripe-cli listen --api-key sk_test_... --forward-to host.docker.internal:8081/api/stripe/webhook --events checkout.session.completed,checkout.session.expired,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed
 ```
 
-La commande affiche `whsec_...` : à copier dans `STRIPE_WEBHOOK_SECRET` du `.env`, puis relancer l'API (`docker compose up -d --build api`). Carte de test : `4242 4242 4242 4242`, date future, CVC au choix.
+`--events` est obligatoire avec les versions récentes de la Stripe CLI (sinon : « must specify events to forward »). La commande affiche `whsec_...` : à copier dans `STRIPE_WEBHOOK_SECRET` du `.env`, puis relancer l'API (`docker compose up -d api`). Le terminal doit rester ouvert pendant les tests. Sur le serveur, la commande est lancée sur la VM avec `--forward-to localhost:8081/api/stripe/webhook`.
+
+#### Cartes de test
+
+- `4242 4242 4242 4242` : paiement accepté (date future, CVC au choix) ;
+- `4000 0000 0000 0002` : carte refusée, la commande n'est pas confirmée ;
+- bouton retour de la page Stripe : la commande est annulée et l'objet est remis en vente.
 
 ## Organisation Git
 

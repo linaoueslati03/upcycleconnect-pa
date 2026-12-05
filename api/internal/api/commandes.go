@@ -808,6 +808,12 @@ func (s *Serveur) confirmerCommande(id int, sessionID, paiementStripe string) (C
 	archiverAutomatiquement(fmt.Sprintf("facture de la commande %d", c.ID), func() (int, error) {
 		return s.genererFacture(c.ID)
 	})
+	// Vente d'un objet : le vendeur reçoit la facture de la commission prélevée par UpcycleConnect
+	if c.Type == "vente" {
+		archiverAutomatiquement(fmt.Sprintf("facture de commission de la commande %d", c.ID), func() (int, error) {
+			return s.genererFactureCommission(c.ID)
+		})
+	}
 	if c.Type == "abonnement" || c.Type == "publicite" {
 		archiverAutomatiquement(fmt.Sprintf("contrat de la commande %d", c.ID), func() (int, error) {
 			return s.genererContratCommande(c.ID)
@@ -867,75 +873,4 @@ func (s *Serveur) annulerCommande(id int, statutFinal string) error {
 		}
 	}
 	return tx.Commit()
-}
-
-// genererFacture crée la facture PDF d'une commande payée, l'archive dans documents au nom
-// de l'acheteur et renvoie son identifiant. Il n'y a qu'une facture par commande : si elle
-// existe déjà, son identifiant est renvoyé. La commission UpcycleConnect apparaît pour une
-// vente quand elle a été enregistrée avec le paiement.
-func (s *Serveur) genererFacture(commandeID int) (int, error) {
-	var existant int
-	err := s.db.QueryRow("SELECT id FROM documents WHERE type_document = 'facture' AND commande_id = $1 LIMIT 1", commandeID).
-		Scan(&existant)
-	if err == nil {
-		return existant, nil
-	}
-	if !errors.Is(err, sql.ErrNoRows) {
-		return 0, err
-	}
-
-	var c Commande
-	if err := scannerCommande(s.db.QueryRow(`SELECT `+colonnesCommande+` FROM commandes WHERE id = $1`, commandeID), &c); err != nil {
-		return 0, err
-	}
-	if c.Statut != "payee" || c.DatePaiement == nil {
-		return 0, fmt.Errorf("la commande %d n'est pas payée", commandeID)
-	}
-	var prenom, nom, email string
-	var reference sql.NullString
-	var taux, commission sql.NullFloat64
-	err = s.db.QueryRow(`
-		SELECT u.prenom, u.nom, u.email, p.stripe_id, p.taux_commission, p.montant_commission
-		FROM commandes c
-		JOIN utilisateurs u ON u.id = c.utilisateur_id
-		LEFT JOIN paiements p ON p.id = c.paiement_id
-		WHERE c.id = $1`, commandeID).Scan(&prenom, &nom, &email, &reference, &taux, &commission)
-	if err != nil {
-		return 0, err
-	}
-
-	numero := fmt.Sprintf("F-%d-%06d", c.DatePaiement.Year(), c.ID)
-	moyen := "Carte bancaire (Stripe)"
-	lignes := []string{
-		"Facture n° " + numero,
-		"Date : " + c.DatePaiement.Format("02/01/2006 15:04"),
-		"Client : " + prenom + " " + nom + " (" + email + ")",
-		"Désignation : " + designationsCommande[c.Type] + " « " + c.Libelle + " »",
-	}
-	if c.Type == "vente" {
-		var vendeurPrenom, vendeurNom string
-		if err := s.db.QueryRow(`SELECT u.prenom, u.nom FROM annonces a JOIN utilisateurs u ON u.id = a.utilisateur_id
-			WHERE a.id = $1`, c.ReferenceID).Scan(&vendeurPrenom, &vendeurNom); err == nil {
-			lignes = append(lignes, "Vendeur : "+vendeurPrenom+" "+vendeurNom)
-		}
-	}
-	lignes = append(lignes, fmt.Sprintf("Montant payé : %.2f € TTC", c.Montant))
-	if commission.Valid && taux.Valid {
-		lignes = append(lignes, fmt.Sprintf("dont commission UpcycleConnect : %.2f € (%.2f %%)", commission.Float64, taux.Float64))
-	}
-	lignes = append(lignes, "Moyen de paiement : "+moyen)
-	if reference.Valid {
-		lignes = append(lignes, "Référence du paiement : "+reference.String)
-	}
-
-	contenu, err := genererPDF("Facture", lignes)
-	if err != nil {
-		return 0, err
-	}
-	var id int
-	err = s.db.QueryRow(`
-		INSERT INTO documents (type_document, titre, utilisateur_id, commande_id, cree_par, contenu_pdf)
-		VALUES ('facture', $1, $2, $3, $2, $4)
-		RETURNING id`, "Facture "+numero+" : "+c.Libelle, c.UtilisateurID, c.ID, contenu).Scan(&id)
-	return id, err
 }
