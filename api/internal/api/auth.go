@@ -48,12 +48,6 @@ const (
 // L'autre valeur autorisée par la base est freemium.
 const abonnementPremium = "premium"
 
-// routesAvantChangementMotDePasse liste les seules routes accessibles tant que l'utilisateur doit
-// changer son mot de passe (colonne doit_changer_mot_de_passe, mise à vrai par une réinitialisation
-// qui lui attribue un mot de passe provisoire) : consulter son compte, changer son mot de passe ou
-// sa langue, se déconnecter. Toute autre route est refusée par [Serveur.utilisateurConnecte].
-var routesAvantChangementMotDePasse = []string{"/api/moi", "/api/moi/mot-de-passe", "/api/moi/langue", "/api/logout"}
-
 // Bornes de la politique de mot de passe appliquée par [validerMotDePasse] : la longueur
 // minimale est comptée en caractères, la taille maximale en octets, car bcrypt n'accepte
 // pas plus de 72 octets.
@@ -131,7 +125,7 @@ func empreinteJeton(token string) string {
 // Il retrouve le compte par son e-mail (sans tenir compte de la casse), compare le mot de passe
 // à son hachage bcrypt, refuse un compte suspendu, puis crée une session valable [dureeSession].
 // La réponse contient le jeton, à renvoyer tel quel dans l'en-tête Authorization des requêtes
-// suivantes, ainsi que le rôle, la langue préférée et l'indicateur doit_changer_mot_de_passe.
+// suivantes, ainsi que le rôle et la langue préférée.
 //
 // Codes d'erreur : 400 si le JSON est invalide, 401 si l'e-mail ou le mot de passe est faux
 // (même message dans les deux cas, pour ne pas révéler quelles adresses sont inscrites),
@@ -152,15 +146,14 @@ func (s *Serveur) gererLogin(w http.ResponseWriter, r *http.Request) {
 
 	var utilisateurID int
 	var hash, role, langue, statut string
-	var doitChangerMotDePasse bool
 	err := s.db.QueryRow(`
-		SELECT u.id, u.mot_de_passe_hash, r.code, COALESCE(l.code, ''), u.statut, u.doit_changer_mot_de_passe
+		SELECT u.id, u.mot_de_passe_hash, r.code, COALESCE(l.code, ''), u.statut
 		FROM utilisateurs u
 		JOIN roles r ON r.id = u.role_id
 		LEFT JOIN langues l ON l.id = u.langue_preferee_id
 		WHERE lower(u.email) = $1`,
 		email,
-	).Scan(&utilisateurID, &hash, &role, &langue, &statut, &doitChangerMotDePasse)
+	).Scan(&utilisateurID, &hash, &role, &langue, &statut)
 
 	if errors.Is(err, sql.ErrNoRows) {
 		noterEchecConnexion(email)
@@ -201,11 +194,10 @@ func (s *Serveur) gererLogin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	envoyerJSON(w, http.StatusOK, map[string]any{
-		"id":                        utilisateurID,
-		"token":                     token,
-		"role":                      role,
-		"langue":                    langue,
-		"doit_changer_mot_de_passe": doitChangerMotDePasse,
+		"id":     utilisateurID,
+		"token":  token,
+		"role":   role,
+		"langue": langue,
 	})
 }
 
@@ -230,9 +222,7 @@ func (s *Serveur) gererLogout(w http.ResponseWriter, r *http.Request) {
 // de l'en-tête Authorization (le jeton brut, sans préfixe « Bearer »).
 //
 // Il renvoie une erreur si le jeton manque, si la session n'existe pas ou a expiré, si le compte
-// n'est pas actif (un compte suspendu perd donc aussitôt ses sessions en cours), ou si
-// l'utilisateur doit changer son mot de passe et que la route demandée ne fait pas partie de
-// [routesAvantChangementMotDePasse].
+// n'est pas actif (un compte suspendu perd donc aussitôt ses sessions en cours).
 //
 // Il n'écrit rien dans la réponse (c'est à l'appelant de renvoyer 401) et ne vérifie pas le rôle :
 // pour cela, voir [Serveur.exigerRole].
@@ -243,19 +233,15 @@ func (s *Serveur) utilisateurConnecte(r *http.Request) (int, error) {
 	}
 
 	var utilisateurID int
-	var doitChangerMotDePasse bool
 	err := s.db.QueryRow(`
-		SELECT s.utilisateur_id, u.doit_changer_mot_de_passe
+		SELECT s.utilisateur_id
 		FROM sessions s
 		JOIN utilisateurs u ON u.id = s.utilisateur_id
 		WHERE s.empreinte_token = $1 AND s.date_expiration > now() AND u.statut = $2`,
 		empreinteJeton(token), statutActif,
-	).Scan(&utilisateurID, &doitChangerMotDePasse)
+	).Scan(&utilisateurID)
 	if err != nil {
 		return 0, errors.New("session invalide ou expirée")
-	}
-	if doitChangerMotDePasse && !slices.Contains(routesAvantChangementMotDePasse, r.URL.Path) {
-		return 0, errors.New("changement de mot de passe obligatoire")
 	}
 
 	return utilisateurID, nil

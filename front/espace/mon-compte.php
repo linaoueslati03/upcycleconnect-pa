@@ -34,8 +34,6 @@ $titrePage = "nav.mon_compte";
                 <h1>{{ $t('nav.mon_compte') }}</h1>
             </div>
 
-            <p v-if="motDePasseObligatoire" class="erreur">{{ $t('compte.changement_obligatoire') }}</p>
-
             <!-- Profil et réglages (entreprise et abonnement pour un professionnel) -->
             <div class="deux-colonnes">
 
@@ -205,7 +203,6 @@ $titrePage = "nav.mon_compte";
             <!-- Fenêtre modale : changer le mot de passe -->
             <fenetre-modale :ouverte="motDePasseOuvert" :titre="$t('compte.changer_mot_de_passe')" @fermer="motDePasseOuvert = false">
                 <form @submit.prevent="changerMotDePasse">
-                    <p v-if="motDePasseObligatoire" class="erreur">{{ $t('compte.changement_obligatoire') }}</p>
                     <div class="form-group">
                         <label for="ancien">{{ $t('compte.mot_de_passe_actuel') }}</label>
                         <input id="ancien" type="password" v-model="motsDePasse.ancien_mot_de_passe"

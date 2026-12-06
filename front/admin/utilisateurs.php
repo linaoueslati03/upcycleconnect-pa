@@ -3,10 +3,9 @@
  * Back-office : gestion des utilisateurs.
  *
  * Recherche filtrée par rôle et statut, création et modification d'un compte, suspension ou réactivation,
- * réinitialisation du mot de passe (le mot de passe temporaire est affiché une seule fois), case « responsable »
- * pour les salariés, et résultat du modèle de prédiction dans la fiche d'un acteur.
+ * case « responsable » pour les salariés, et résultat du modèle de prédiction dans la fiche d'un acteur.
  * Accès : administrateur uniquement (admin/inclus/espace.php) ; l'API refuse aussi ces routes aux autres rôles.
- * Données : GET, POST, PUT et DELETE /api/utilisateurs…, PUT /api/utilisateurs/{id}/statut|mot-de-passe|responsable,
+ * Données : GET, POST, PUT et DELETE /api/utilisateurs…, PUT /api/utilisateurs/{id}/statut|responsable,
  * GET /api/admin/predictions/{id}.
  *
  * @see js/utilisateurs.js
@@ -49,13 +48,6 @@ $titrePage = "nav.utilisateurs";
 
             <p v-if="erreurListe" class="erreur">{{ erreurListe }}</p>
 
-            <!-- Mot de passe temporaire, affiché une seule fois -->
-            <div v-if="motDePasseTemporaire" class="carte mot-de-passe-temporaire">
-                <p>{{ $t('admin.utilisateurs.mot_de_passe_temporaire', { personne: motDePasseTemporaire.personne }) }}</p>
-                <p><code>{{ motDePasseTemporaire.valeur }}</code></p>
-                <p class="discret">{{ $t('admin.utilisateurs.mot_de_passe_temporaire_aide') }}</p>
-                <button class="lien-action" @click="motDePasseTemporaire = null">{{ $t('admin.utilisateurs.fermer') }}</button>
-            </div>
 
             <!-- Liste paginée des utilisateurs -->
             <div class="mise-en-page-admin">
@@ -93,7 +85,6 @@ $titrePage = "nav.utilisateurs";
                                     <button class="lien-action" @click="changerStatut(u)">
                                         {{ u.statut === 'suspendu' ? $t('admin.utilisateurs.reactiver') : $t('admin.utilisateurs.suspendre') }}
                                     </button>
-                                    <button class="lien-action" @click="reinitialiserMotDePasse(u)">{{ $t('admin.utilisateurs.reinitialiser_mot_de_passe') }}</button>
                                     <button class="lien-action lien-supprimer" @click="supprimer(u.id)">{{ $t('commun.supprimer') }}</button>
                                 </td>
                             </tr>

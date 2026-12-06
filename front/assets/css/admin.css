@@ -43,16 +43,6 @@ label.lien-action {
     margin-top: 14px;
 }
 
-.mot-de-passe-temporaire {
-    margin-bottom: 18px;
-    border-left: 4px solid #2E7D32;
-}
-
-.mot-de-passe-temporaire code {
-    font-size: 20px;
-    letter-spacing: 1px;
-}
-
 /* === Conteneurs : couleur selon l'état === */
 
 /* Comme pour les paiements et les contrats, la classe est construite dans la page à partir du statut

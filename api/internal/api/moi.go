@@ -13,17 +13,13 @@ import (
 // les champs communs d'[Utilisateur], complétés de ceux qui ne concernent que lui.
 //
 // TutorielVu indique si le tutoriel de première connexion a déjà été vu.
-// DoitChangerMotDePasse est vrai après une réinitialisation par un administrateur : tant
-// qu'il l'est, l'API refuse les autres routes (voir utilisateurConnecte) et le front demande
-// à l'utilisateur de choisir un nouveau mot de passe. Abonnement, Siret et
-// AdresseEntreprise concernent les comptes professionnels.
+// Abonnement, Siret et AdresseEntreprise concernent les comptes professionnels.
 type MonCompte struct {
 	Utilisateur
-	TutorielVu            bool    `json:"tutoriel_vu"`
-	DoitChangerMotDePasse bool    `json:"doit_changer_mot_de_passe"`
-	Abonnement            string  `json:"abonnement"`
-	Siret                 *string `json:"siret"`
-	AdresseEntreprise     *string `json:"adresse_entreprise"`
+	TutorielVu        bool    `json:"tutoriel_vu"`
+	Abonnement        string  `json:"abonnement"`
+	Siret             *string `json:"siret"`
+	AdresseEntreprise *string `json:"adresse_entreprise"`
 }
 
 // MotDePasseEntree est le corps JSON attendu par PUT /api/moi/mot-de-passe.
@@ -55,10 +51,10 @@ func (s *Serveur) gererMonCompte(w http.ResponseWriter, r *http.Request) {
 	var langueID sql.NullInt64
 	err = s.db.QueryRow(`
 		SELECT id, role_id, nom, prenom, email, statut, langue_preferee_id, upcycling_score, date_creation, tutoriel_vu,
-		       doit_changer_mot_de_passe, abonnement, siret, adresse_entreprise
+		       abonnement, siret, adresse_entreprise
 		FROM utilisateurs WHERE id = $1`, utilisateurID,
 	).Scan(&u.ID, &u.RoleID, &u.Nom, &u.Prenom, &u.Email, &u.Statut, &langueID, &u.UpcyclingScore, &u.DateCreation, &u.TutorielVu,
-		&u.DoitChangerMotDePasse, &u.Abonnement, &u.Siret, &u.AdresseEntreprise)
+		&u.Abonnement, &u.Siret, &u.AdresseEntreprise)
 
 	if err != nil {
 		envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
@@ -146,8 +142,7 @@ func (s *Serveur) gererTutorielVu(w http.ResponseWriter, r *http.Request) {
 // connecté (corps [MotDePasseEntree]). Le nouveau mot de passe doit respecter les règles
 // de validerMotDePasse et l'ancien doit être correct, sinon 400.
 //
-// Le nouveau mot de passe est enregistré haché avec bcrypt, et l'obligation de changer
-// de mot de passe (après une réinitialisation) est levée.
+// Le nouveau mot de passe est enregistré haché avec bcrypt.
 func (s *Serveur) gererChangementMotDePasse(w http.ResponseWriter, r *http.Request) {
 	utilisateurID, err := s.utilisateurConnecte(r)
 	if err != nil {
@@ -180,7 +175,7 @@ func (s *Serveur) gererChangementMotDePasse(w http.ResponseWriter, r *http.Reque
 		envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
 		return
 	}
-	if _, err := s.db.Exec("UPDATE utilisateurs SET mot_de_passe_hash = $1, doit_changer_mot_de_passe = FALSE WHERE id = $2", string(nouveauHash), utilisateurID); err != nil {
+	if _, err := s.db.Exec("UPDATE utilisateurs SET mot_de_passe_hash = $1 WHERE id = $2", string(nouveauHash), utilisateurID); err != nil {
 		envoyerErreur(w, http.StatusInternalServerError, "erreur serveur")
 		return
 	}

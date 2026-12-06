@@ -128,19 +128,6 @@
             </form>
 
 
-            <p class="mot-de-passe-oublie">
-
-                <button type="button" class="lien-action" :aria-expanded="aideMotDePasse" @click="aideMotDePasse = !aideMotDePasse">
-                    {{ $t('connexion.mot_de_passe_oublie') }}
-                </button>
-            </p>
-            <!-- Pas d'envoi d'e-mail : un administrateur attribue un mot de passe provisoire, à changer à la connexion -->
-            <p v-if="aideMotDePasse" class="aide-mot-de-passe" role="status">
-                {{ $t('connexion.aide_mot_de_passe') }}
-
-            </p>
-
-
             <p class="lien-secondaire lien-inscription">
 
                 {{ $t('connexion.pas_de_compte') }}

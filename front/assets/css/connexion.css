@@ -147,32 +147,6 @@
     background: #6f839d;
 }
 
-.mot-de-passe-oublie {
-    margin: 14px 0 0;
-    text-align: center;
-    font-size: 14px;
-}
-
-.mot-de-passe-oublie a {
-    color: #24344c;
-    text-decoration: none;
-}
-
-.mot-de-passe-oublie a:hover {
-    text-decoration: underline;
-}
-
-/* Explication affichée par le bouton « Mot de passe oublié » */
-.aide-mot-de-passe {
-    margin: 8px 0 0;
-    padding: 10px 12px;
-    border-radius: 8px;
-    background: #f1f5f9;
-    color: #24344c;
-    font-size: 14px;
-    text-align: center;
-}
-
 .panneau-formulaire .erreur {
     color: #c62828;
     font-size: 14px;

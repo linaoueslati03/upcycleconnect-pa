@@ -587,20 +587,16 @@
             "vs_precedent": "{variation} vs previous period"
         },
         "utilisateurs": {
-            "confirmer_reinitialisation": "Reset this account's password? The user will be logged out.",
             "confirmer_suppression": "Delete this user?",
             "confirmer_suspension": "Suspend this account? The user will be logged out and will no longer be able to log in.",
             "erreur_chargement": "Error while loading users",
             "fermer": "Close",
             "modifier": "Edit user",
-            "mot_de_passe_temporaire": "Temporary password for {personne}:",
-            "mot_de_passe_temporaire_aide": "Give it to the user: it will not be shown again. They will have to change it at their next login.",
             "nouveau": "New user",
             "page": "Page {page} of {pages}",
             "prediction": "Most likely next request",
             "reactiver": "Reactivate",
             "rechercher": "Search by last name, first name or e-mail",
-            "reinitialiser_mot_de_passe": "Reset password",
             "responsable": "Manager",
             "resultats": "{total} account(s)",
             "statut_actif": "Active",
@@ -868,7 +864,6 @@
             "resilier_valider": "Cancel",
             "titre": "Subscription"
         },
-        "changement_obligatoire": "Your password has been reset: choose a new one to continue.",
         "changer_mot_de_passe": "Change password",
         "documents": {
             "aucun": "You don't have any documents yet.",
@@ -913,10 +908,8 @@
         "tutoriel_explication": "See the presentation of your area's features again."
     },
     "connexion": {
-        "aide_mot_de_passe": "Contact an UpcycleConnect administrator: they will give you a temporary password, which you will have to change the next time you sign in.",
         "creer_compte": "Create an account",
         "espace_indisponible": "Your area is not available yet.",
-        "mot_de_passe_oublie": "Forgot your password?",
         "pas_de_compte": "No account yet?",
         "se_connecter": "Log in",
         "titre": "Log in"
@@ -1824,8 +1817,6 @@
         "cette offre n'est pas en attente de validation": "This offer is not awaiting approval",
         "cette offre n'est pas publiée": "This offer is not published",
         "champs obligatoires manquants": "Required fields are missing",
-        "changement de mot de passe obligatoire": "You must change your password",
-        "changez votre propre mot de passe depuis « {t} »": "Change your own password from \"My account\"",
         "charge introuvable": "Expense not found",
         "choisissez au moins un matériau, un site ou un mot-clé": "Choose at least a material, a site or a keyword",
         "choisissez l'utilisateur destinataire": "Choose the recipient user",

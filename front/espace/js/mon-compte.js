@@ -1,7 +1,7 @@
 /**
  * @file Application Vue de la page « Mon compte » (espace/mon-compte.php), pour les particuliers,
- * les professionnels et les salariés : profil et langue préférée, mot de passe (changement imposé
- * après une réinitialisation par un administrateur), notifications push (OneSignal), documents PDF archivés,
+ * les professionnels et les salariés : profil et langue préférée, changement du mot de passe,
+ * notifications push (OneSignal), documents PDF archivés,
  * et pour le professionnel : informations d'entreprise et abonnement premium.
  * Routes API appelées : GET et PUT /api/moi, GET /api/langues, PUT /api/moi/mot-de-passe,
  * GET /api/moi/documents, GET /api/documents/{id}/pdf,
@@ -32,7 +32,6 @@ demarrerApp({
             messageProfil: "",
             erreurMotDePasse: "",
             messageMotDePasse: "",
-            motDePasseObligatoire: doitChangerMotDePasse(),
             entreprise: { siret: "", adresse: "" },
             brouillonEntreprise: { siret: "", adresse: "" },
             entrepriseOuverte: false,
@@ -53,8 +52,8 @@ demarrerApp({
     },
 
     /**
-     * Charge les documents, l'état des notifications push, le compte et les langues ;
-     * charge l'abonnement d'un professionnel, et ouvre d'office le changement de mot de passe s'il est imposé.
+     * Charge les documents, l'état des notifications push, le compte et les langues,
+     * puis l'abonnement d'un professionnel.
      * @async
      * @returns {Promise<void>}
      */
@@ -67,7 +66,6 @@ demarrerApp({
             return;
         }
         const compte = await reponseCompte.json();
-        this.motDePasseObligatoire = compte.doit_changer_mot_de_passe;
         this.profil = {
             nom: compte.nom,
             prenom: compte.prenom,
@@ -82,9 +80,6 @@ demarrerApp({
             this.chargerAbonnement();
         }
         this.langues = await reponseLangues.json();
-        if (this.motDePasseObligatoire) {
-            this.ouvrirMotDePasse();
-        }
     },
 
     computed: {
@@ -271,8 +266,6 @@ demarrerApp({
             this.motsDePasse = { ancien_mot_de_passe: "", nouveau_mot_de_passe: "" };
             this.motDePasseOuvert = false;
             this.messageMotDePasse = t("compte.mot_de_passe_modifie");
-            this.motDePasseObligatoire = false;
-            localStorage.removeItem("changer_mot_de_passe");
         },
 
         /**

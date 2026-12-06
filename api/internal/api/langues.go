@@ -246,8 +246,7 @@ type LanguePrefereeEntree struct {
 }
 
 // gererChangementLanguePreferee traite PUT /api/moi/langue : tout utilisateur connecté choisit
-// sa langue, même avant le changement obligatoire de son mot de passe. Seule une langue active
-// est acceptée (400 sinon).
+// sa langue. Seule une langue active est acceptée (400 sinon).
 func (s *Serveur) gererChangementLanguePreferee(w http.ResponseWriter, r *http.Request) {
 	utilisateurID, err := s.utilisateurConnecte(r)
 	if err != nil {

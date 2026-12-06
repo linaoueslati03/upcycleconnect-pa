@@ -1,7 +1,6 @@
 /**
  * @file Page de connexion (connexion.php) : envoie l'adresse e-mail et le mot de passe à POST /api/login,
- * garde la session puis envoie l'utilisateur vers l'espace de son rôle, vers « Mon compte » s'il doit changer
- * son mot de passe provisoire, ou vers la page publique d'où il venait (?retour=).
+ * garde la session puis envoie l'utilisateur vers l'espace de son rôle, ou vers la page publique d'où il venait (?retour=).
  * Routes API appelées : GET /api/langues, POST /api/login.
  */
 
@@ -15,8 +14,6 @@ demarrerApp({
             motDePasse: "",
             erreur: "",
             langues: [],
-            /** @type {boolean} Affiche l'explication « mot de passe oublié » sous le formulaire. */
-            aideMotDePasse: false,
         };
     },
 
@@ -75,10 +72,6 @@ demarrerApp({
             }
 
             enregistrerConnexion(resultat);
-            if (resultat.doit_changer_mot_de_passe) {
-                window.location.href = pageMonCompte();
-                return;
-            }
             // Arrivée depuis une page publique (ex. le forum) : on y revient, sinon on va dans son espace
             window.location.href = adresseDeRetour() || espace;
         },

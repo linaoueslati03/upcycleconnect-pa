@@ -302,15 +302,14 @@ function lienTutoriel() {
 
 /**
  * Lance le tutoriel si besoin. Appelée par demarrerApp() une fois la page affichée.
- * Ne démarre que sur la page d'arrivée de l'espace, quand le mot de passe provisoire a déjà été changé :
- * à la première connexion (tutoriel_vu faux dans GET /api/moi), ou sur demande (?tutoriel=1).
+ * Ne démarre que sur la page d'arrivée de l'espace : à la première connexion (tutoriel_vu faux dans GET /api/moi), ou sur demande (?tutoriel=1).
  * @async
  * @returns {Promise<void>}
  */
 async function lancerTutorielSiBesoin() {
     const role = roleConnecte();
     const etapes = ETAPES_TUTORIEL[role];
-    if (!etapes || window.location.pathname !== ESPACES[role] || doitChangerMotDePasse()) {
+    if (!etapes || window.location.pathname !== ESPACES[role]) {
         return;
     }
     if (!new URLSearchParams(window.location.search).has("tutoriel")) {

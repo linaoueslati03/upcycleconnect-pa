@@ -1,14 +1,13 @@
 /**
  * @file Gestion des comptes, page admin/utilisateurs.php (réservée aux administrateurs) :
  * liste filtrée et paginée, création et modification d'un compte, suspension, rôle de responsable
- * d'un salarié, réinitialisation du mot de passe, suppression, et affichage de la prochaine action
+ * d'un salarié, suppression, et affichage de la prochaine action
  * prédite pour un particulier ou un professionnel.
  *
  * Routes API appelées :
  * - GET /api/utilisateurs?page=…&recherche=…&role_id=…&statut=… ;
  * - POST /api/utilisateurs, PUT /api/utilisateurs/{id}, DELETE /api/utilisateurs/{id} ;
  * - PUT /api/utilisateurs/{id}/statut, PUT /api/utilisateurs/{id}/responsable ;
- * - PUT /api/utilisateurs/{id}/mot-de-passe : renvoie un mot de passe temporaire ;
  * - GET /api/admin/predictions/{id} : prédiction de la prochaine action.
  */
 
@@ -45,7 +44,6 @@ demarrerApp({
             page: 1,
             total: 0,
             parPage: 20,
-            motDePasseTemporaire: null,
             formulaire: { ...FORMULAIRE_VIDE },
             formulaireOuvert: false,
             prediction: null,
@@ -134,31 +132,6 @@ demarrerApp({
         changerPage(page) {
             this.page = page;
             this.chargerUtilisateurs();
-        },
-
-        /**
-         * Après confirmation, fait générer un mot de passe temporaire par l'API et l'affiche
-         * pour que l'administrateur le transmette à la personne.
-         *
-         * @async
-         * @param {Object} utilisateur - Compte concerné.
-         * @returns {Promise<void>}
-         */
-        async reinitialiserMotDePasse(utilisateur) {
-            if (!confirm(t("admin.utilisateurs.confirmer_reinitialisation"))) {
-                return;
-            }
-            this.erreurListe = "";
-            const reponse = await appelerApi(`/utilisateurs/${utilisateur.id}/mot-de-passe`, { method: "PUT" });
-            const resultat = await reponse.json();
-            if (!reponse.ok) {
-                this.erreurListe = resultat.erreur;
-                return;
-            }
-            this.motDePasseTemporaire = {
-                personne: `${utilisateur.prenom} ${utilisateur.nom}`,
-                valeur: resultat.mot_de_passe_temporaire,
-            };
         },
 
         /**

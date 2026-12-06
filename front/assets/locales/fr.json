@@ -587,20 +587,16 @@
             "vs_precedent": "{variation} vs période précédente"
         },
         "utilisateurs": {
-            "confirmer_reinitialisation": "Réinitialiser le mot de passe de ce compte ? La personne sera déconnectée.",
             "confirmer_suppression": "Supprimer cet utilisateur ?",
             "confirmer_suspension": "Suspendre ce compte ? La personne sera déconnectée et ne pourra plus se connecter.",
             "erreur_chargement": "Erreur lors du chargement des utilisateurs",
             "fermer": "Fermer",
             "modifier": "Modifier l'utilisateur",
-            "mot_de_passe_temporaire": "Mot de passe temporaire de {personne} :",
-            "mot_de_passe_temporaire_aide": "Transmettez-le à la personne : il ne sera plus affiché. Elle devra le changer à sa prochaine connexion.",
             "nouveau": "Nouvel utilisateur",
             "page": "Page {page} sur {pages}",
             "prediction": "Prochaine demande probable",
             "reactiver": "Réactiver",
             "rechercher": "Rechercher par nom, prénom ou e-mail",
-            "reinitialiser_mot_de_passe": "Réinitialiser le mot de passe",
             "responsable": "Responsable",
             "resultats": "{total} compte(s)",
             "statut_actif": "Actif",
@@ -868,7 +864,6 @@
             "resilier_valider": "Résilier",
             "titre": "Abonnement"
         },
-        "changement_obligatoire": "Votre mot de passe a été réinitialisé : choisissez-en un nouveau pour continuer.",
         "changer_mot_de_passe": "Changer le mot de passe",
         "documents": {
             "aucun": "Vous n'avez encore aucun document.",
@@ -913,10 +908,8 @@
         "tutoriel_explication": "Revoir la présentation des fonctionnalités de votre espace."
     },
     "connexion": {
-        "aide_mot_de_passe": "Contactez un administrateur UpcycleConnect : il vous attribuera un mot de passe provisoire, que vous devrez changer à votre prochaine connexion.",
         "creer_compte": "Créer un compte",
         "espace_indisponible": "Votre espace n'est pas encore disponible.",
-        "mot_de_passe_oublie": "Vous avez oublié votre mot de passe ?",
         "pas_de_compte": "Pas encore de compte ?",
         "se_connecter": "Se connecter",
         "titre": "Connexion"
@@ -1824,8 +1817,6 @@
         "cette offre n'est pas en attente de validation": "cette offre n'est pas en attente de validation",
         "cette offre n'est pas publiée": "cette offre n'est pas publiée",
         "champs obligatoires manquants": "champs obligatoires manquants",
-        "changement de mot de passe obligatoire": "changement de mot de passe obligatoire",
-        "changez votre propre mot de passe depuis « {t} »": "changez votre propre mot de passe depuis « {t} »",
         "charge introuvable": "charge introuvable",
         "choisissez au moins un matériau, un site ou un mot-clé": "choisissez au moins un matériau, un site ou un mot-clé",
         "choisissez l'utilisateur destinataire": "choisissez l'utilisateur destinataire",

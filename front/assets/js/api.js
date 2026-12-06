@@ -54,14 +54,13 @@ function afficherMenuDuRole() {
 }
 
 /**
- * Efface la session gardée dans le navigateur (jeton, identifiant, rôle, obligation de changer de mot de passe).
+ * Efface la session gardée dans le navigateur (jeton, identifiant, rôle).
  * La langue choisie est volontairement conservée.
  */
 function oublierConnexion() {
     localStorage.removeItem("token");
     localStorage.removeItem("user_id");
     localStorage.removeItem("role");
-    localStorage.removeItem("changer_mot_de_passe");
 }
 
 /**
@@ -71,7 +70,6 @@ function oublierConnexion() {
  * @param {number} resultat.id - Identifiant de l'utilisateur.
  * @param {string} resultat.role - Rôle de l'utilisateur.
  * @param {string} [resultat.langue] - Langue enregistrée dans son compte, si elle existe.
- * @param {boolean} [resultat.doit_changer_mot_de_passe] - Vrai pour un compte créé avec un mot de passe provisoire.
  */
 function enregistrerConnexion(resultat) {
     localStorage.setItem("token", resultat.token);
@@ -79,9 +77,6 @@ function enregistrerConnexion(resultat) {
     localStorage.setItem("role", resultat.role);
     if (resultat.langue) {
         localStorage.setItem("langue", resultat.langue);
-    }
-    if (resultat.doit_changer_mot_de_passe) {
-        localStorage.setItem("changer_mot_de_passe", "1");
     }
 }
 
@@ -108,22 +103,6 @@ function avecRetour(adresse) {
         return adresse;
     }
     return adresse + (adresse.includes("?") ? "&" : "?") + "retour=" + encodeURIComponent(retour);
-}
-
-/**
- * Page « Mon compte » adaptée au rôle connecté (administration ou espace utilisateur).
- * @returns {string} Chemin de la page.
- */
-function pageMonCompte() {
-    return roleConnecte() === "administrateur" ? "/admin/mon-compte" : "/espace/mon-compte";
-}
-
-/**
- * Indique si l'utilisateur doit encore remplacer son mot de passe provisoire.
- * @returns {boolean}
- */
-function doitChangerMotDePasse() {
-    return localStorage.getItem("changer_mot_de_passe") === "1";
 }
 
 /**
@@ -514,8 +493,8 @@ async function traduireReponse(reponse) {
 
 /**
  * Contrôle d'accès d'une page, appelé en tête de page (inclus/entete.php) avec les rôles autorisés.
- * Renvoie vers la connexion si personne n'est connecté, vers la page « Accès refusé » (403) si le rôle
- * ne convient pas, et vers « Mon compte » tant qu'un mot de passe provisoire n'a pas été changé.
+ * Renvoie vers la connexion si personne n'est connecté, et vers la page « Accès refusé » (403) si le rôle
+ * ne convient pas.
  * Ce contrôle ne sert qu'au confort de navigation : l'API vérifie elle-même les droits de chaque requête.
  * @param {...string} roles - Rôles autorisés à voir la page.
  */
@@ -527,10 +506,6 @@ function exigerConnexion(...roles) {
     // Connecté, mais la page est réservée à un autre rôle : page « Accès refusé »
     if (!roles.includes(roleConnecte())) {
         window.location.replace("/erreur?code=403");
-        return;
-    }
-    if (doitChangerMotDePasse() && window.location.pathname !== pageMonCompte()) {
-        window.location.href = pageMonCompte();
     }
 }
 
