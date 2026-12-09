@@ -75,9 +75,9 @@ services:
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
       # Adresse du front vers laquelle Stripe renvoie l'utilisateur après le paiement.
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:8082}
-      SMTP_HOST: 192.168.100.10
-      SMTP_PORT: 25
-      SMTP_FROM: noreply@upcycleconnect.local
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_FROM: ${SMTP_FROM:-}
 
       # Fichiers de langue du front, lus et modifiés par l'API (montés ci-dessous).
       DOSSIER_TRADUCTIONS: /traductions
