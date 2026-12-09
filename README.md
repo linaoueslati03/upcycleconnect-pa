@@ -327,3 +327,12 @@ docker compose up -d --build                       # reconstruit l'API, applique
 
 Messages de commit au format [Conventional Commits](https://www.conventionalcommits.org/fr/) :
 `feat(api): ...`, `fix(front): ...`, `chore: ...`.
+
+## Déploiement 
+
+sudo ./deploy/install.sh                        # base avec données de démonstration
+sudo MODE_BASE=vide ./deploy/install.sh         # base vide + création du compte administrateur 
+
+Pour fabriquer l'archive à rendre sans .env ni historique :
+
+git archive --format=tar.gz -o upcycleconnect.tar.gz HEAD
