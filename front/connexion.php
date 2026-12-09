@@ -76,11 +76,12 @@
             </div>
 
 
-            <h1>{{ $t('connexion.titre') }}</h1>
+            <h1 v-if="!modeMotDePasseOublie">{{ $t('connexion.titre') }}</h1>
+            <h1 v-else>Mot de passe oublié</h1>
 
 
             <!-- Formulaire de connexion -->
-            <form @submit.prevent="seConnecter">
+            <form v-if="!modeMotDePasseOublie" @submit.prevent="seConnecter">
 
                 <div class="form-group">
 
@@ -107,6 +108,14 @@
                         required
                     >
 
+                    <button
+                        type="button"
+                        class="lien-mot-de-passe-oublie"
+                        @click="ouvrirMotDePasseOublie"
+                    >
+                        Mot de passe oublié ?
+                    </button>
+
                 </div>
 
 
@@ -127,8 +136,40 @@
 
             </form>
 
+            <!-- Formulaire de demande de réinitialisation -->
+            <form v-else @submit.prevent="demanderReinitialisation">
+                <p>Indique l'adresse e-mail associée à ton compte. Si un compte correspond à cette adresse, tu recevras un lien pour choisir un nouveau mot de passe.</p>
 
-            <p class="lien-secondaire lien-inscription">
+                <div class="form-group">
+                    <input
+                        type="email"
+                        id="email-reinitialisation"
+                        v-model="email"
+                        placeholder="Adresse e-mail"
+                        autocomplete="email"
+                        required
+                    >
+                </div>
+
+                <p v-if="erreurReinitialisation" class="erreur-reinitialisation">
+                    {{ erreurReinitialisation }}
+                </p>
+
+                <p v-if="messageReinitialisation" class="message-reinitialisation">
+                    {{ messageReinitialisation }}
+                </p>
+
+                <button type="submit" class="button-submit" :disabled="envoiReinitialisationEnCours">
+                    {{ envoiReinitialisationEnCours ? "Envoi en cours..." : "Envoyer le lien" }}
+                </button>
+
+                <button type="button" class="lien-retour-connexion" @click="revenirConnexion">
+                    Retour à la connexion
+                </button>
+            </form>
+
+
+            <p v-if="!modeMotDePasseOublie" class="lien-secondaire lien-inscription">
 
                 {{ $t('connexion.pas_de_compte') }}
 

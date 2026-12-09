@@ -13,10 +13,6 @@ import (
 	"github.com/go-pdf/fpdf"
 )
 
-// ---------- Génération et archivage communs ----------
-
-// DocumentArchive décrit un PDF archivé dans la table documents, sans son contenu. Les
-// champs facultatifs (bénéficiaire, offre, inscription) sont omis du JSON quand ils sont nuls.
 type DocumentArchive struct {
 	ID            int       `json:"id"`
 	TypeDocument  string    `json:"type_document"`
@@ -34,10 +30,6 @@ func genererPDF(titre string, lignes []string) ([]byte, error) {
 	return genererPDFAvecAjout(titre, lignes, nil)
 }
 
-// genererPDFAvecAjout fait la même mise en page que [genererPDF], avec un bloc dessiné par
-// ajout après les lignes (par exemple un code-barre). ajout reçoit le document et la
-// fonction texte, qui convertit une chaîne UTF-8 dans l'encodage des polices standard de
-// fpdf : sans elle, les lettres accentuées s'afficheraient mal.
 func genererPDFAvecAjout(titre string, lignes []string, ajout func(pdf *fpdf.Fpdf, texte func(string) string)) ([]byte, error) {
 	pdf := fpdf.New("P", "mm", "A4", "")
 	texte := pdf.UnicodeTranslatorFromDescriptor("")
@@ -89,6 +81,7 @@ func (s *Serveur) enregistrerDocument(
 	creePar int,
 	contenu []byte,
 ) (int, error) {
+
 	var id int
 
 	err := s.db.QueryRow(`
@@ -132,15 +125,6 @@ func envoyerPDF(w http.ResponseWriter, contenu []byte, nomFichier string) {
 	_, _ = w.Write(contenu)
 }
 
-// ---------- Fiche d’atelier, d’événement ou de formation ----------
-
-// gererCreationFicheOffrePDF traite POST /api/documents/offres/{type}/{id}, ouverte à tout
-// utilisateur connecté (401 sinon) : génère et archive la fiche PDF d'un atelier, d'un
-// événement ou d'une formation.
-//
-// Une offre non publiée n'est accessible qu'aux salariés et administrateurs (404 pour les
-// autres). Renvoie 201 avec l'identifiant du document et le chemin de téléchargement ; 400 si
-// le type d'offre est inconnu. Chaque appel archive un nouveau document.
 func (s *Serveur) gererCreationFicheOffrePDF(
 	w http.ResponseWriter,
 	r *http.Request,
@@ -206,14 +190,6 @@ func (s *Serveur) gererCreationFicheOffrePDF(
 	})
 }
 
-// ---------- Attestation d’inscription ----------
-
-// gererCreationAttestationPDF traite POST /api/inscriptions/{id}/attestation : génère et
-// archive l'attestation PDF d'une inscription.
-//
-// Un particulier ne peut générer que l'attestation de ses propres inscriptions ; les salariés
-// et administrateurs peuvent générer celle de n'importe quelle inscription ; les autres rôles
-// reçoivent 403. Renvoie 201 avec l'identifiant du document, 404 si l'inscription n'existe pas.
 func (s *Serveur) gererCreationAttestationPDF(
 	w http.ResponseWriter,
 	r *http.Request,
@@ -275,10 +251,6 @@ func (s *Serveur) gererCreationAttestationPDF(
 	})
 }
 
-// ---------- Contrat ou document administratif ----------
-
-// DocumentAdministratifEntree est le corps JSON attendu pour créer un contrat ou un document
-// administratif. Chaque ligne de Contenu devient une ligne du PDF.
 type DocumentAdministratifEntree struct {
 	UtilisateurID int    `json:"utilisateur_id"`
 	TypeDocument  string `json:"type_document"`
